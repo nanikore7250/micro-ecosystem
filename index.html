@@ -428,6 +428,7 @@ const SIM = (() => {
         maxE: C.maxE[sp] * (0.6 + g.size * 0.8) * (1.2 - 0.4 * g.speed), life: lerp(C.life[sp], rand()),
         bm: C.baseMet[sp] * Math.pow(sz, 0.9) + C.senseMet[sp] * 2 * g.sense * g.sense + C.speedMet[sp] * 2 * g.speed * g.speed, mm: C.moveMet[sp] * sz,
         energy: 0, age: 0, phase: rand() * 6.2832, wander: rand() * 6.2832,
+        agile: 1.3 - 0.6 * g.size, beat: 0.7 + 0.7 * g.speed,
         digest: 0, chase: 0, rest: 0, kids: 0, meals: 0, dead: null, born: this.tick, state: 'wander', stam: 1,
       };
       e.energy = energy === undefined ? e.maxE * 0.55 : energy;
@@ -761,6 +762,7 @@ const SIM = (() => {
       const al = Math.hypot(ax, ay);
       let tx = 0, ty = 0;
       if (al > 1e-6) { const s = e.ms * mul * Math.min(1, al); tx = ax / al * s; ty = ay / al * s; }
+      turn *= e.agile;                           // big bodies carry more inertia
       e.vx += (tx - e.vx) * turn; e.vy += (ty - e.vy) * turn;
       const V = this.flowAt(e.x, e.y, this.V);
       e.x += e.vx + V.x * 0.5; e.y += e.vy + V.y * 0.5;
@@ -770,7 +772,7 @@ const SIM = (() => {
       const sp = Math.hypot(e.vx, e.vy), v = sp / C.speedRef[e.sp];
       e.energy -= (e.bm + e.mm * v * v) * (metK || 1) + (extra || 0);
       e.age++;
-      e.phase += 0.1 + sp * 0.18;
+      e.phase += (0.08 + sp * 0.18) * e.beat;     // fast genes → quick, tight tail beats
     }
 
     updateGrazer(e) {
@@ -1047,10 +1049,21 @@ const SIM = (() => {
       if (this.hist.length > 360) this.hist.shift();
     }
 
+    // [avg×6, p25×6, p75×6] for grazer size/speed/sense then predator size/speed/sense.
+    // The middle-50 % band shows when a population splits into two strategies, which an average would hide.
     geneRow() {
-      const a = this.averages(GRAZER), b = this.averages(PRED), r = v => Math.round(v * 1000) / 1000;
-      return [a.n ? r(a.size) : null, a.n ? r(a.speed) : null, a.n ? r(a.sense) : null,
-              b.n ? r(b.size) : null, b.n ? r(b.speed) : null, b.n ? r(b.sense) : null];
+      const r = v => Math.round(v * 1000) / 1000, avg = [], lo = [], hi = [];
+      for (const sp of [GRAZER, PRED]) {
+        const P = this.pop[sp].filter(e => !e.dead);
+        for (const key of ['size', 'speed', 'sense']) {
+          if (!P.length) { avg.push(null); lo.push(null); hi.push(null); continue; }
+          const v = P.map(e => e.g[key]).sort((a, b) => a - b);
+          avg.push(r(v.reduce((a, b) => a + b, 0) / v.length));
+          lo.push(r(v[Math.floor((v.length - 1) * 0.25)]));
+          hi.push(r(v[Math.ceil((v.length - 1) * 0.75)]));
+        }
+      }
+      return avg.concat(lo, hi);
     }
 
     sampleGenes() {
@@ -1158,7 +1171,7 @@ const SIM = (() => {
 (() => {
   'use strict';
   const { World, C, NAMES, BASE_HUE, PLANT, GRAZER, PRED, DECOMP } = SIM;
-  const VERSION = 'v1.1';
+  const VERSION = 'v1.2';
   const SAVE_KEY = 'micro-ecosystem-save-v1';
   const SEEN_KEY = 'micro-ecosystem-seen-help';
   const $ = id => document.getElementById(id);
@@ -1375,7 +1388,7 @@ const SIM = (() => {
 
   // ---------- documentary mode: auto-follow interesting creatures with narration ----------
   const subtitleEl = $('subtitle'), btnDoc = $('btnDoc');
-  let docOn = false, docUntil = 0, subT = 0, lastNarr = 0, lastState = '';
+  let docOn = false, docUntil = 0, docLock = 0, docScan = 0, subT = 0, lastNarr = 0, lastState = '';
   const pickOne = a => a[(Math.random() * a.length) | 0];
   function narrate(text, force) {
     const now = performance.now();
@@ -1401,12 +1414,21 @@ const SIM = (() => {
       }
     }
     if (e.immigrant) t += '外の世界から流れ着いた個体だ。';
+    if (e.sp !== PLANT && e.age > e.life * 0.85) t += '寿命が近づいている。';
     return t;
   }
+  function drama(e) {                          // how much is happening to this creature right now
+    let s = 0;
+    if (e.sp === PRED) s += e.state === 'chase' ? 6 : e.state === 'dormant' ? -3 : 0;
+    if (e.sp === GRAZER) s += e.state === 'flee' ? 6 : e.state === 'sleep' ? -1 : 0;
+    if (e.age > e.life * 0.85) s += 2;           // nearing the end of its life
+    if (e.energy > C.childE[e.sp] * (1 + C.reproCost[e.sp]) + C.reserve * e.maxE) s += 1.5;  // about to divide
+    return s;
+  }
   function interest(e) {
-    let s = Math.random() * 2;
-    if (e.sp === PRED) s += 3 + (e.state === 'chase' ? 6 : 0) + Math.min(5, e.meals * 0.6) - (e.state === 'dormant' ? 3 : 0);
-    else if (e.sp === GRAZER) s += (e.state === 'flee' ? 6 : 0) + Math.min(4, e.kids * 0.5) + (e.immigrant ? 2 : 0);
+    let s = Math.random() * 2 + drama(e);
+    if (e.sp === PRED) s += 3 + Math.min(5, e.meals * 0.6);
+    else if (e.sp === GRAZER) s += Math.min(4, e.kids * 0.5) + (e.immigrant ? 2 : 0);
     else s += 1;
     return s + Math.min(3, (e.gen / Math.max(1, world.stats.maxGen[e.sp])) * 3);
   }
@@ -1420,7 +1442,20 @@ const SIM = (() => {
       }
     }
     if (best) { select(best, true); lastState = best.state; narrate(describe(best), true); }
-    docUntil = performance.now() + 22000 + Math.random() * 10000;
+    const now = performance.now();
+    docLock = now + 14000;                       // stay with a subject at least ~14 s so viewers can get attached
+    docUntil = now + 26000 + Math.random() * 10000;
+  }
+  function docMaybeCut(now) {
+    // after the lock, cut away only if our subject is idle and something dramatic happens elsewhere
+    if (now < docLock || now < docScan || !sel || sel.dead || drama(sel) > 0) return;
+    docScan = now + 2000;
+    for (const sp of [PRED, GRAZER]) {
+      for (const e of world.pop[sp]) {
+        if (e.dead || e === sel || e.x < 40 || e.x > W - 40 || e.y < 90 || e.y > H - 60) continue;
+        if (drama(e) >= 6 && (sp === PRED ? e.meals >= 1 : e.kids >= 1)) { docPick(); return; }
+      }
+    }
   }
   function setDoc(v) {
     docOn = v;
@@ -1434,6 +1469,7 @@ const SIM = (() => {
     if (!e) { setDoc(false); return; }            // clicking empty water ends the documentary
     lastState = e.state;
     narrate(describe(e), true);
+    docLock = performance.now() + 30000;
     docUntil = performance.now() + 40000;         // the viewer chose this one: stay longer
   }
   const STATE_LINES = {
@@ -1459,6 +1495,7 @@ const SIM = (() => {
       lastState = sel.state;
     }
     if (!sel || (sel.dead && now - selDeadAt > 7000) || now > docUntil) docPick();
+    else docMaybeCut(now);
   }
   function docEvent(e) {
     if (!docOn || !sel) return false;
@@ -1719,7 +1756,7 @@ const SIM = (() => {
       lx.quadraticCurveTo(0, girth, -r * 1.3, 0);
       lx.quadraticCurveTo(0, -girth, nose, 0);
       lx.fill();
-      const w = Math.sin(e.phase) * r * 0.9;
+      const w = Math.sin(e.phase) * r * (1.1 - 0.6 * e.g.speed);
       lx.strokeStyle = hsl(h, 90, 65, 0.55 * hid);
       lx.lineWidth = 0.9;
       lx.beginPath(); lx.moveTo(-r * 1.1, 0); lx.quadraticCurveTo(-r * 2.1, w, -r * 3.1, -w * 0.5);
@@ -1744,7 +1781,7 @@ const SIM = (() => {
       lx.beginPath();
       const nt = 3 + Math.round(e.g.sense * 3), tl = 2.5 + e.g.sense * 1.8;
       for (let k = 0; k < nt; k++) {
-        const u = nt > 1 ? k / (nt - 1) - 0.5 : 0, off = u * r * 1.15, wv = Math.sin(e.phase + k * 1.3) * r * 0.75;
+        const u = nt > 1 ? k / (nt - 1) - 0.5 : 0, off = u * r * 1.15, wv = Math.sin(e.phase + k * 1.3) * r * (0.95 - 0.45 * e.g.speed);
         lx.moveTo(-r * 0.7, off);
         lx.quadraticCurveTo(-r * 2, off * 1.4 + wv, -r * (tl + (k & 1) * 0.8), off * 1.9 - wv * 0.6);
       }
@@ -1829,6 +1866,25 @@ const SIM = (() => {
     sx.setLineDash([]);
     if (gh.length < 2) return;
     const n = gh.length, step = w / 359, x0 = w - (n - 1) * step;
+    const yOf = v => h - 3 - v * (h - 6);
+    for (let k = 0; k < 3; k++) {                 // middle-50 % ribbons first, lines on top
+      const lo = 6 + off + k, hi = 12 + off + k;
+      sx.fillStyle = hsl(GENE_HUES[k], 85, 60, 0.2);
+      let open = false, start = 0;
+      const flush = end => {
+        if (!open) return;
+        sx.beginPath();
+        for (let i = start; i < end; i++) sx.lineTo(x0 + i * step, yOf(gh[i][hi]));
+        for (let i = end - 1; i >= start; i--) sx.lineTo(x0 + i * step, yOf(gh[i][lo]));
+        sx.closePath(); sx.fill(); open = false;
+      };
+      for (let i = 0; i < n; i++) {
+        const ok = gh[i].length > hi && gh[i][hi] !== null && gh[i][lo] !== null;
+        if (ok && !open) { open = true; start = i; }
+        if (!ok) flush(i);
+      }
+      flush(n);
+    }
     for (let k = 0; k < 3; k++) {
       sx.strokeStyle = hsl(GENE_HUES[k], 85, 66, 0.95);
       sx.lineWidth = 1.4;
@@ -1858,7 +1914,7 @@ const SIM = (() => {
       legend.innerHTML = GENE_NAMES.map((name, k) => {
         const col = hsl(GENE_HUES[k], 85, 66, 1);
         return `<div class="lg"><i style="color:${col};background:${col}"></i><span>${name}</span><b id="gv${k}">–</b><em id="gd${k}" title="最初の個体群からの変化">±0</em></div>`;
-      }).join('') + `<div class="lg"><span style="color:var(--dim)">12分間・点線=0.5</span></div>`;
+      }).join('') + `<div class="lg"><span style="color:var(--dim)">12分間・帯＝個体差</span></div>`;
       cntEl = []; genEl = [];
     }
     updateHUD();
