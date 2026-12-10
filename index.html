@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Micro Ecosystem</title>
+<meta name="claude:search" content="An interactive bioluminescent aquarium simulation where glowing plants, grazers, predators and decomposers live, eat, reproduce and evolve on a dark water canvas. You long-press to shine sunlight, drag to stir currents, right-click to drop a nutrient meteor and click a creature to follow its genes and lineage. A digital terrarium / artificial life sandbox with a day-night cycle and population graph.">
 <meta name="description" content="ブラウザの中で光る微生物たちが生まれ、食べ、進化していく箱庭デジタル生態系。">
 <style>
   :root {
@@ -15,6 +16,8 @@
     --c1: hsl(186, 90%, 60%);
     --c2: hsl(318, 85%, 65%);
     --c3: hsl(38, 95%, 60%);
+    --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
+    --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #02050b; overflow: hidden; }
@@ -35,14 +38,14 @@
   body.zen .ui { opacity: 0; pointer-events: none; }
   .hidden { display: none !important; }
 
-  #hud { top: 14px; left: 14px; padding: 10px 14px; pointer-events: none; }
+  #hud { top: calc(14px + var(--st)); left: calc(14px + var(--sl)); padding: 10px 14px; pointer-events: none; }
   #hud .title { font-size: 15px; font-weight: 600; letter-spacing: 0.06em; }
   #hud .title span { color: var(--dim); font-weight: 400; font-size: 11px; margin-left: 6px; }
   #hud .sub { color: var(--dim); margin-top: 2px; display: flex; gap: 10px; align-items: center; }
   #sunbar { width: 64px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; }
   #sunbar i { display: block; height: 100%; width: 50%; background: linear-gradient(90deg, #ffcf6b, #fff3c4); border-radius: 2px; }
 
-  #controls { position: fixed; top: 14px; right: 14px; display: flex; gap: 6px; }
+  #controls { position: fixed; top: calc(14px + var(--st)); right: calc(14px + var(--sr)); display: flex; gap: 6px; }
   #controls button, .btn {
     width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--panel); color: var(--text); cursor: pointer; display: grid; place-items: center;
@@ -54,7 +57,7 @@
   #controls button.on { border-color: rgba(140, 230, 255, 0.6); box-shadow: 0 0 12px rgba(120, 220, 255, 0.25) inset; }
   #controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-  #stats { left: 14px; bottom: 14px; padding: 10px 12px 8px; width: 264px; }
+  #stats { left: calc(14px + var(--sl)); bottom: calc(14px + var(--sb)); padding: 10px 12px 8px; width: 264px; }
   #stats .head { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; margin-bottom: 4px; }
   #spark { width: 240px; height: 64px; display: block; }
   #legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 6px; }
@@ -63,7 +66,7 @@
   .lg b { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
   .lg em { font-style: normal; color: var(--dim); font-size: 10px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 
-  #inspector { right: 14px; bottom: 14px; width: 250px; padding: 12px 14px; }
+  #inspector { right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)); width: 250px; padding: 12px 14px; }
   #inspector .ih { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
   #inspector .ih i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
   #inspector .ih span { margin-left: auto; color: var(--dim); font-weight: 400; font-size: 11px; }
@@ -115,15 +118,15 @@
   .danger.armed { background: rgba(200, 60, 90, 0.4) !important; border-color: rgba(255, 140, 160, 0.6) !important; }
 
   @media (max-width: 640px) {
-    #controls { top: 10px; right: 10px; gap: 4px; }
+    #controls { top: calc(10px + var(--st)); right: calc(10px + var(--sr)); gap: 4px; }
     #controls button { width: 32px; height: 32px; }
-    #hud { top: 52px; left: 10px; padding: 7px 11px; }
+    #hud { top: calc(52px + var(--st)); left: calc(10px + var(--sl)); padding: 7px 11px; }
     #hud .title { font-size: 13px; }
     #toasts { top: 112px; width: calc(100vw - 20px); }
     .toast { white-space: normal; text-align: left; }
-    #stats { left: 10px; bottom: 10px; width: 214px; padding: 8px 10px 6px; }
+    #stats { left: calc(10px + var(--sl)); bottom: calc(10px + var(--sb)); width: 214px; padding: 8px 10px 6px; }
     #spark { width: 192px; height: 48px; }
-    #inspector { left: 10px; right: 10px; width: auto; bottom: 10px; }
+    #inspector { left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); width: auto; bottom: calc(10px + var(--sb)); }
     body.inspecting #stats { display: none; }
     #hint { bottom: auto; top: 112px; font-size: 11px; white-space: normal; width: calc(100vw - 40px); text-align: center; }
   }
@@ -1755,17 +1758,41 @@ const SIM = (() => {
     if (!d.fullscreenElement) { const el = d.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
     else if (d.exitFullscreen) d.exitFullscreen();
   }
+  // Screenshots: plain download when opened as a file / on GitHub Pages,
+  // the host's `downloads` capability when embedded in the Claude artifact viewer.
+  let embedded = false, dl = null;
+  try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+  const btnShot = $('btnShot');
+  if (embedded) btnShot.classList.add('hidden');
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then(ns => { dl = ns; if (dl) btnShot.classList.remove('hidden'); }, () => {});
+  }
   function screenshot() {
     const c = document.createElement('canvas');
     c.width = env.width; c.height = env.height;
     const g = c.getContext('2d');
     g.drawImage(env, 0, 0); g.drawImage(life, 0, 0);
     const day = Math.floor(world.tick / C.dayLength) + 1;
-    c.toBlob(b => {
+    const filename = `micro-ecosystem-day${day}.png`;
+    c.toBlob(async b => {
       if (!b) return;
+      if (dl) {
+        try {
+          const r = await dl.save({ filename, data: b });
+          if (r && r.status === 'saved') toast('スクリーンショットを保存しました');
+        } catch (err) {
+          const code = err && err.code;
+          if (code === 'declined') return;
+          if (code === 'rate_limited') toast('少し待ってからもう一度お試しください');
+          else if (code === 'host_unavailable') toast('このアプリでは保存できません。ブラウザで開いてください');
+          else { toast('ここではスクリーンショットを保存できません'); btnShot.classList.add('hidden'); dl = null; }
+        }
+        return;
+      }
+      if (embedded) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(b);
-      a.download = `micro-ecosystem-day${day}.png`;
+      a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast('スクリーンショットを保存しました');
@@ -1776,7 +1803,7 @@ const SIM = (() => {
   btnPause.onclick = () => setPaused(!paused);
   btnSpeed.onclick = () => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1);
   btnSound.onclick = toggleSound;
-  $('btnShot').onclick = screenshot;
+  btnShot.onclick = screenshot;
   $('btnFull').onclick = toggleFull;
   $('btnZen').onclick = toggleZen;
   $('btnHelp').onclick = () => showHelp(true);
