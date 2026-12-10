@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Micro Ecosystem</title>
+<meta name="description" content="ブラウザの中で光る微生物たちが生まれ、食べ、進化していく箱庭デジタル生態系。">
+<style>
+  :root {
+    --panel: rgba(8, 16, 30, 0.58);
+    --line: rgba(140, 210, 255, 0.14);
+    --text: #d6ecff;
+    --dim: rgba(214, 236, 255, 0.55);
+    --c0: hsl(138, 70%, 55%);
+    --c1: hsl(186, 90%, 60%);
+    --c2: hsl(318, 85%, 65%);
+    --c3: hsl(38, 95%, 60%);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #02050b; overflow: hidden; }
+  body {
+    color: var(--text);
+    font: 12px/1.45 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas.layer { position: fixed; inset: 0; display: block; }
+  #life { touch-action: none; cursor: crosshair; }
+  .panel {
+    position: fixed; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  }
+  .ui { transition: opacity 0.4s ease; }
+  body.zen .ui { opacity: 0; pointer-events: none; }
+  .hidden { display: none !important; }
+
+  #hud { top: 14px; left: 14px; padding: 10px 14px; pointer-events: none; }
+  #hud .title { font-size: 15px; font-weight: 600; letter-spacing: 0.06em; }
+  #hud .title span { color: var(--dim); font-weight: 400; font-size: 11px; margin-left: 6px; }
+  #hud .sub { color: var(--dim); margin-top: 2px; display: flex; gap: 10px; align-items: center; }
+  #sunbar { width: 64px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  #sunbar i { display: block; height: 100%; width: 50%; background: linear-gradient(90deg, #ffcf6b, #fff3c4); border-radius: 2px; }
+
+  #controls { position: fixed; top: 14px; right: 14px; display: flex; gap: 6px; }
+  #controls button, .btn {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); cursor: pointer; display: grid; place-items: center;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font: 600 12px system-ui, sans-serif; padding: 0;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s;
+  }
+  #controls button:hover { background: rgba(40, 70, 110, 0.6); border-color: rgba(140, 210, 255, 0.35); }
+  #controls button:active { transform: scale(0.94); }
+  #controls button.on { border-color: rgba(140, 230, 255, 0.6); box-shadow: 0 0 12px rgba(120, 220, 255, 0.25) inset; }
+  #controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #stats { left: 14px; bottom: 14px; padding: 10px 12px 8px; width: 264px; }
+  #stats .head { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; margin-bottom: 4px; }
+  #spark { width: 240px; height: 64px; display: block; }
+  #legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 6px; }
+  .lg { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .lg i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; flex: none; }
+  .lg b { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .lg em { font-style: normal; color: var(--dim); font-size: 10px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  #inspector { right: 14px; bottom: 14px; width: 250px; padding: 12px 14px; }
+  #inspector .ih { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  #inspector .ih i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+  #inspector .ih span { margin-left: auto; color: var(--dim); font-weight: 400; font-size: 11px; }
+  #inspector .st { margin: 6px 0 8px; color: var(--dim); }
+  #inspector .st b { color: var(--text); font-weight: 600; }
+  #inspector .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  #inspector .row label { width: 60px; flex: none; color: var(--dim); white-space: nowrap; }
+  .bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+  .bar > u { position: absolute; top: -3px; width: 2px; height: 12px; background: rgba(255, 255, 255, 0.55); border-radius: 1px; }
+  #inspector .note { margin-top: 8px; color: var(--dim); font-size: 11px; }
+  #inspector .close { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 6px; border: none; background: transparent; color: var(--dim); cursor: pointer; font-size: 14px; }
+  #inspector .close:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+
+  #toasts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 5; }
+  .toast {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px 6px 10px;
+    display: flex; align-items: center; gap: 8px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    animation: tin 0.4s ease both; white-space: nowrap;
+  }
+  .toast i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+  .toast.out { animation: tout 0.6s ease both; }
+  @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+  @keyframes tout { to { opacity: 0; transform: translateY(-6px); } }
+
+  #hint {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); color: var(--dim);
+    font-size: 12px; letter-spacing: 0.04em; pointer-events: none; text-shadow: 0 0 12px #000; white-space: nowrap;
+  }
+  #hint.fade { opacity: 0; transition: opacity 2s ease; }
+  #pausedTag { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); letter-spacing: 0.1em; }
+
+  #help { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 4, 10, 0.55); z-index: 10; }
+  #help .card { position: relative; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 24px 18px; }
+  #help h1 { margin: 0 0 2px; font-size: 20px; letter-spacing: 0.06em; font-weight: 600; }
+  #help .lead { color: var(--dim); margin: 0 0 14px; font-size: 12.5px; }
+  #help dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 14px; }
+  #help dt { font-weight: 600; white-space: nowrap; }
+  #help dd { margin: 0; color: var(--dim); }
+  #help .species { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-bottom: 14px; }
+  #help .species div { display: flex; gap: 8px; align-items: baseline; }
+  #help .species i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; transform: translateY(-1px); }
+  #help .species small { color: var(--dim); display: block; }
+  #help .keys { color: var(--dim); font-size: 11px; margin-bottom: 16px; }
+  #help kbd { font: 600 10px system-ui, sans-serif; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--text); }
+  #help .actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+  .wide { width: auto !important; padding: 0 16px !important; height: 34px; border-radius: 10px; }
+  .primary { background: rgba(60, 150, 220, 0.35) !important; border-color: rgba(140, 220, 255, 0.5) !important; }
+  .danger.armed { background: rgba(200, 60, 90, 0.4) !important; border-color: rgba(255, 140, 160, 0.6) !important; }
+
+  @media (max-width: 640px) {
+    #controls { top: 10px; right: 10px; gap: 4px; }
+    #controls button { width: 32px; height: 32px; }
+    #hud { top: 52px; left: 10px; padding: 7px 11px; }
+    #hud .title { font-size: 13px; }
+    #toasts { top: 112px; width: calc(100vw - 20px); }
+    .toast { white-space: normal; text-align: left; }
+    #stats { left: 10px; bottom: 10px; width: 214px; padding: 8px 10px 6px; }
+    #spark { width: 192px; height: 48px; }
+    #inspector { left: 10px; right: 10px; width: auto; bottom: 10px; }
+    body.inspecting #stats { display: none; }
+    #hint { bottom: auto; top: 112px; font-size: 11px; white-space: normal; width: calc(100vw - 40px); text-align: center; }
+  }
+</style>
+</head>
+<body>
+<canvas id="env" class="layer"></canvas>
+<canvas id="life" class="layer"></canvas>
+
+<div id="hud" class="panel ui">
+  <div class="title">Micro Ecosystem<span id="ver"></span></div>
+  <div class="sub"><span id="dayLabel">Day 1 · 朝</span><span id="sunbar"><i></i></span></div>
+</div>
+
+<div id="controls" class="ui">
+  <button id="btnPause" title="一時停止 (Space)" aria-label="一時停止">
+    <svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14M16 5v14"/></svg>
+  </button>
+  <button id="btnSpeed" title="シミュレーション速度 (1/2/3)" aria-label="速度">1×</button>
+  <button id="btnSound" title="サウンド (M)" aria-label="サウンド">
+    <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path id="soundWave" d="M17 9l4 6M21 9l-4 6"/></svg>
+  </button>
+  <button id="btnShot" title="スクリーンショットを保存" aria-label="スクリーンショット">
+    <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+  </button>
+  <button id="btnFull" title="全画面 (F)" aria-label="全画面">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+  <button id="btnZen" title="UIを隠す (H)" aria-label="UIを隠す">
+    <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
+  <button id="btnHelp" title="遊び方 (?)" aria-label="遊び方">?</button>
+</div>
+
+<div id="stats" class="panel ui">
+  <div class="head"><span>個体数の推移</span><span id="totalLabel"></span></div>
+  <canvas id="spark" width="240" height="64"></canvas>
+  <div id="legend"></div>
+</div>
+
+<div id="inspector" class="panel ui hidden"></div>
+<div id="toasts" class="ui"></div>
+<div id="hint" class="ui">長押しで光を ・ ドラッグで水流を ・ 右クリックで栄養メテオ ・ クリックで観察</div>
+<div id="pausedTag" class="hidden">一時停止中</div>
+
+<div id="help" class="hidden">
+  <div class="card panel">
+    <h1>Micro Ecosystem</h1>
+    <p class="lead">画面の中の小さな水の世界。光る微生物たちが生まれ、食べ、食べられ、少しずつ進化していきます。あなたは神様として、そっと手を加えることができます。</p>
+    <dl>
+      <dt>長押し</dt><dd><b>太陽光</b> — 押している間、光が強く広がる。植物がよく育ち、草食虫が集まってくる。</dd>
+      <dt>ドラッグ</dt><dd><b>水流</b> — 水をかき回す。胞子や生き物、栄養を押し流す。</dd>
+      <dt>右クリック</dt><dd><b>栄養メテオ</b> — 栄養の結晶を落とす。周りが元気になり、しばらく突然変異が起きやすくなる。（Shift+クリック／スマホはダブルタップでも可）</dd>
+      <dt>クリック</dt><dd><b>観察</b> — 生き物をロックオンして遺伝子や一生を見守る。死んでしまったら子孫に引き継ぐ。</dd>
+    </dl>
+    <div class="species">
+      <div><i style="color:var(--c0);background:var(--c0)"></i><span>胞子植物<small>光と栄養で育ち、胞子を飛ばす</small></span></div>
+      <div><i style="color:var(--c1);background:var(--c1)"></i><span>草食虫<small>群れで泳ぎ、植物を食べる</small></span></div>
+      <div><i style="color:var(--c2);background:var(--c2)"></i><span>捕食者<small>草食虫を追いかけて食べる</small></span></div>
+      <div><i style="color:var(--c3);background:var(--c3)"></i><span>分解者<small>亡骸を栄養に変える</small></span></div>
+    </div>
+    <div class="keys"><kbd>Space</kbd> 一時停止　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 速度　<kbd>M</kbd> 音　<kbd>H</kbd> UIを隠す　<kbd>F</kbd> 全画面　<kbd>Esc</kbd> 観察をやめる</div>
+    <div class="actions">
+      <button id="btnReset" class="btn wide danger">生態系をリセット</button>
+      <button id="btnStart" class="btn wide primary">観察をはじめる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Simulation core (DOM-free) ===================== -->
+<script id="sim">
+const SIM = (() => {
+  'use strict';
+  const PLANT = 0, GRAZER = 1, PRED = 2, DECOMP = 3;
+  const NAMES = ['胞子植物', '草食虫', '捕食者', '分解者'];
+  const BASE_HUE = [138, 186, 318, 38];
+  const MILESTONES = [10, 25, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000];
+
+  // All tunables in one place. Rates are per tick (60 ticks = 1 second at 1x).
+  const C = {
+    refArea: 1280 * 800,
+    dayLength: 60 * 180,              // one day = 3 minutes
+    cap:    [520, 320, 40, 56],       // soft/hard caps at the reference area
+    init:   [180, 70, 6, 14],
+    minPop: [30, 8, 2, 3],            // below this, immigrants drift in
+    sporeCap: 200,
+    detCap: 650,
+    plantGrowth: 0.02,
+    plantMaxE: 22,
+    plantLife: [6000, 12000],
+    plantSporeCD: [180, 420],
+    maxE:     [0, 40, 150, 34],
+    life:     [0, [3600, 6600], [8000, 13000], [5000, 8500]],
+    baseMet:  [0, 0.007, 0.022, 0.004],
+    moveMet:  [0, 0.010, 0.02, 0.004],
+    senseMet: [0, 0.003, 0.006, 0.002],
+    speed:    [0, [0.7, 1.7], [1.2, 2.5], [0.3, 0.8]],
+    speedRef: [0, 1.2, 1.85, 0.55],
+    sense:    [0, [30, 90], [50, 150], [30, 90]],
+    radius:   [0, [2.2, 4.6], [4.6, 8.6], [2.2, 4.2]],
+    maturity: [0, 900, 1800, 700],
+    biteRate: 0.45,
+    grazeEff: 0.8,
+    predEff: 0.75,
+    bodyValue: 0.5,                  // energy in a prey's body beyond its stored energy
+    digestTicks: 150,                 // handling time stabilises predator–prey cycles
+    dormantAfter: 480,                // hunters that see no prey this long go dormant (low metabolism)
+    lungeDist: 45,
+    plantFloor: 1.5,                  // grazers never eat a plant below this → plants regrow like grass
+    grazeMin: 2.5,
+    osmo: 0.003,                      // decomposers absorb dissolved nutrients when idle
+    initDet: 120,
+    chaseMax: 320,
+    restTicks: 160,
+    decompBite: 0.35,
+    decompEff: 0.5,
+    decompNut: 0.05,
+    detNut: 0.02,
+    reproFrac: [0, 0.85, 0.8, 0.85],
+    reproCost: [0, 0.2, 0.25, 0.12],
+    seedRain: 2,
+    escapeK: 4,
+    predCrowd: 0.006,                 // interference between hunters
+    refugePlants: 4,                  // grazers among this many plants are hard to spot
+    reproChance: 0.06,
+    mutation: 0.05,
+  };
+
+  const rand = Math.random;
+  const rr = (a, b) => a + (b - a) * rand();
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (r, t) => r[0] + (r[1] - r[0]) * t;
+  const gauss = () => (rand() + rand() + rand() + rand() - 2) * 1.732;
+
+  // Uniform spatial hash, rebuilt every tick.
+  class Grid {
+    constructor(cell) { this.cell = cell; this.cols = 0; this.rows = 0; this.b = []; }
+    reset(w, h) {
+      const cols = Math.max(1, Math.ceil(w / this.cell)), rows = Math.max(1, Math.ceil(h / this.cell));
+      if (cols !== this.cols || rows !== this.rows) {
+        this.cols = cols; this.rows = rows; this.b = [];
+        for (let i = 0; i < cols * rows; i++) this.b.push([]);
+      } else for (let i = 0; i < this.b.length; i++) this.b[i].length = 0;
+    }
+    add(e) {
+      let cx = (e.x / this.cell) | 0, cy = (e.y / this.cell) | 0;
+      if (cx < 0) cx = 0; else if (cx >= this.cols) cx = this.cols - 1;
+      if (cy < 0) cy = 0; else if (cy >= this.rows) cy = this.rows - 1;
+      this.b[cy * this.cols + cx].push(e);
+    }
+    query(x, y, r, out) {
+      out.length = 0;
+      const c = this.cell;
+      const x0 = Math.max(0, Math.floor((x - r) / c)), x1 = Math.min(this.cols - 1, Math.floor((x + r) / c));
+      const y0 = Math.max(0, Math.floor((y - r) / c)), y1 = Math.min(this.rows - 1, Math.floor((y + r) / c));
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const b = this.b[cy * this.cols + cx];
+          for (let i = 0; i < b.length; i++) out.push(b[i]);
+        }
+      }
+      return out;
+    }
+  }
+
+  class World {
+    constructor(w, h) {
+      this.w = w; this.h = h;
+      this.k = clamp((w * h) / C.refArea, 0.35, 1.8);
+      this.tick = Math.round(C.dayLength * 0.04);
+      this.nextId = 1;
+      this.pop = [[], [], [], []];
+      this.spores = [];
+      this.det = [];
+      this.events = [];
+      this.spot = { x: w / 2, y: h / 2, s: 0, on: false, hold: 0, r: 100 };
+      this.mutZones = [];
+      this.stats = { births: [0, 0, 0, 0], deaths: [0, 0, 0, 0], maxGen: [0, 0, 0, 0], ms: [0, 0, 0, 0], immigrants: 0 };
+      this.hist = [];
+      this.lastImm = [-1e9, -1e9, -1e9, -1e9];
+      this.lastBoom = [-1e9, -1e9, -1e9, -1e9];
+      this.alive = [true, true, true, true];
+      this.gP = new Grid(32); this.gG = new Grid(48); this.gR = new Grid(80); this.gD = new Grid(48);
+      this.tmp = [];
+      this.V = { x: 0, y: 0 };
+      this.E = { x: 0, y: 0 };
+      this.daylight = 1;
+      this.phase = 0;
+      this.initFields();
+      this.nut.fill(0.6);
+    }
+
+    cap(sp) { return Math.max(4, Math.round(C.cap[sp] * this.k)); }
+
+    initFields() {
+      this.fc = 40;
+      this.fcols = Math.ceil(this.w / this.fc) + 1; this.frows = Math.ceil(this.h / this.fc) + 1;
+      const fn = this.fcols * this.frows;
+      this.fx = new Float32Array(fn); this.fy = new Float32Array(fn);
+      this.fx2 = new Float32Array(fn); this.fy2 = new Float32Array(fn);
+      this.flowActive = false;
+      this.nc = 20;
+      this.ncols = Math.ceil(this.w / this.nc) + 1; this.nrows = Math.ceil(this.h / this.nc) + 1;
+      const nn = this.ncols * this.nrows;
+      this.nut = new Float32Array(nn); this.nut2 = new Float32Array(nn);
+    }
+
+    resize(w, h) {
+      w = Math.max(50, w); h = Math.max(50, h);
+      if (w === this.w && h === this.h) return;
+      const sx = w / this.w, sy = h / this.h;
+      for (const P of this.pop) for (const e of P) {
+        e.x *= sx; e.y *= sy;
+        if (e.ax !== undefined) { e.ax *= sx; e.ay *= sy; }
+      }
+      for (const s of this.spores) { s.x *= sx; s.y *= sy; }
+      for (const d of this.det) { d.x *= sx; d.y *= sy; }
+      let mean = 0;
+      for (let i = 0; i < this.nut.length; i++) mean += this.nut[i];
+      mean /= this.nut.length || 1;
+      this.w = w; this.h = h;
+      this.k = clamp((w * h) / C.refArea, 0.35, 1.8);
+      this.initFields();
+      this.nut.fill(mean);
+    }
+
+    newGenes() {
+      return { size: rr(0.35, 0.65), speed: rr(0.35, 0.65), sense: rr(0.35, 0.65), hue: rr(-10, 10) };
+    }
+
+    mutate(g, m) {
+      const s = C.mutation * m;
+      return {
+        size: clamp(g.size + gauss() * s, 0, 1),
+        speed: clamp(g.speed + gauss() * s, 0, 1),
+        sense: clamp(g.sense + gauss() * s, 0, 1),
+        hue: clamp(g.hue + gauss() * 3.5 * m, -80, 80),
+      };
+    }
+
+    seed() {
+      const k = this.k, w = this.w, h = this.h;
+      const patches = 5 + ((rand() * 3) | 0), centers = [];
+      for (let i = 0; i < patches; i++) centers.push([rr(0.1, 0.9) * w, rr(0.1, 0.9) * h]);
+      const np = Math.round(C.init[PLANT] * k);
+      for (let i = 0; i < np; i++) {
+        const c = centers[i % patches];
+        const p = this.spawnPlant(clamp(c[0] + gauss() * 70, 8, w - 8), clamp(c[1] + gauss() * 70, 8, h - 8), rr(4, 16), this.newGenes(), 0, 0);
+        p.age = Math.floor(rand() * p.life * 0.6);   // staggered ages → no synchronized die-off
+      }
+      for (let sp = 1; sp <= 3; sp++) {
+        const n = Math.max(sp === PRED ? 3 : 4, Math.round(C.init[sp] * k));
+        const groups = sp === GRAZER ? 4 : n, gc = [];
+        for (let i = 0; i < groups; i++) gc.push([rr(0.15, 0.85) * w, rr(0.15, 0.85) * h]);
+        for (let i = 0; i < n; i++) {
+          const c = gc[i % groups], spread = sp === GRAZER ? 30 : 0;
+          const e = this.spawn(sp, clamp(c[0] + gauss() * spread, 5, w - 5), clamp(c[1] + gauss() * spread, 5, h - 5), this.newGenes(), 0, 0);
+          e.age = Math.floor(rand() * e.life * 0.5);
+        }
+      }
+      for (let i = 0; i < Math.round(C.initDet * k); i++) this.addDet(rr(10, w - 10), rr(10, h - 10), rr(3, 12));
+      return this;
+    }
+
+    spawn(sp, x, y, g, gen, lin, energy) {
+      const sz = 0.4 + g.size;
+      const e = {
+        id: this.nextId++, sp, x, y, vx: rr(-0.4, 0.4), vy: rr(-0.4, 0.4), g, gen, lin: lin || 0,
+        r: lerp(C.radius[sp], g.size), ms: lerp(C.speed[sp], g.speed), sr: lerp(C.sense[sp], g.sense),
+        maxE: C.maxE[sp] * (0.6 + g.size * 0.8), life: lerp(C.life[sp], rand()),
+        bm: C.baseMet[sp] * Math.pow(sz, 1.5) + C.senseMet[sp] * g.sense, mm: C.moveMet[sp] * sz,
+        energy: 0, age: 0, phase: rand() * 6.2832, wander: rand() * 6.2832,
+        digest: 0, chase: 0, rest: 0, kids: 0, meals: 0, dead: null, born: this.tick, state: 'wander',
+      };
+      e.energy = energy === undefined ? e.maxE * 0.55 : energy;
+      if (!e.lin) e.lin = e.id;
+      this.pop[sp].push(e);
+      return e;
+    }
+
+    spawnPlant(x, y, energy, g, gen, lin) {
+      const p = {
+        id: this.nextId++, sp: PLANT, x, y, ax: x, ay: y, g, gen, lin: lin || 0, energy,
+        maxE: C.plantMaxE * (0.7 + g.size * 0.6), life: rr(C.plantLife[0], C.plantLife[1]),
+        age: 0, cd: rr(C.plantSporeCD[0], C.plantSporeCD[1]), kids: 0, phase: rand() * 6.2832,
+        r: 2, dead: null, born: this.tick, state: 'grow', light: 1,
+      };
+      if (!p.lin) p.lin = p.id;
+      this.pop[PLANT].push(p);
+      return p;
+    }
+
+    // ---------- fields ----------
+    nutIdx(x, y) {
+      let cx = (x / this.nc) | 0, cy = (y / this.nc) | 0;
+      if (cx < 0) cx = 0; else if (cx >= this.ncols) cx = this.ncols - 1;
+      if (cy < 0) cy = 0; else if (cy >= this.nrows) cy = this.nrows - 1;
+      return cy * this.ncols + cx;
+    }
+    addNut(x, y, v) { const i = this.nutIdx(x, y); this.nut[i] = Math.min(4, this.nut[i] + v); }
+
+    lightAt(x, y) {
+      let L = this.daylight;
+      const s = this.spot;
+      if (s.s > 0.01) {
+        const dx = x - s.x, dy = y - s.y, d2 = dx * dx + dy * dy, r2 = s.r * s.r;
+        if (d2 < r2) L += s.s * 1.8 * (1 - d2 / r2);
+      }
+      return L;
+    }
+
+    userFlowAt(x, y, out) {
+      const c = this.fc, cols = this.fcols;
+      const gx = clamp(x / c, 0, cols - 1.001), gy = clamp(y / c, 0, this.frows - 1.001);
+      const ix = gx | 0, iy = gy | 0, tx = gx - ix, ty = gy - iy, i = iy * cols + ix;
+      const a = this.fx, b = this.fy;
+      out.x = (a[i] * (1 - tx) + a[i + 1] * tx) * (1 - ty) + (a[i + cols] * (1 - tx) + a[i + cols + 1] * tx) * ty;
+      out.y = (b[i] * (1 - tx) + b[i + 1] * tx) * (1 - ty) + (b[i + cols] * (1 - tx) + b[i + cols + 1] * tx) * ty;
+      return out;
+    }
+
+    flowAt(x, y, out) {
+      if (this.flowActive) this.userFlowAt(x, y, out); else { out.x = 0; out.y = 0; }
+      const t = this.tick;
+      out.x += 0.07 * Math.sin(y * 0.0061 + t * 0.0021) + 0.04 * Math.sin((x + y) * 0.0029 - t * 0.0013);
+      out.y += 0.07 * Math.cos(x * 0.0053 - t * 0.0017) + 0.04 * Math.cos((x - y) * 0.0037 + t * 0.0011);
+      return out;
+    }
+
+    addFlow(x, y, dx, dy) {
+      const c = this.fc, gx = x / c, gy = y / c, R = 2.4, R2 = R * R;
+      const x0 = Math.max(0, Math.floor(gx - R)), x1 = Math.min(this.fcols - 1, Math.ceil(gx + R));
+      const y0 = Math.max(0, Math.floor(gy - R)), y1 = Math.min(this.frows - 1, Math.ceil(gy + R));
+      for (let iy = y0; iy <= y1; iy++) {
+        for (let ix = x0; ix <= x1; ix++) {
+          const d2 = (ix - gx) * (ix - gx) + (iy - gy) * (iy - gy);
+          if (d2 >= R2) continue;
+          const w = (1 - d2 / R2) * 0.35, i = iy * this.fcols + ix;
+          let vx = this.fx[i] + dx * w, vy = this.fy[i] + dy * w;
+          const m = Math.hypot(vx, vy);
+          if (m > 4) { vx *= 4 / m; vy *= 4 / m; }
+          this.fx[i] = vx; this.fy[i] = vy;
+        }
+      }
+      this.flowActive = true;
+    }
+
+    updateFlow() {
+      if (!this.flowActive) return;
+      const cols = this.fcols;
+      if ((this.tick & 1) === 0) {
+        const fx = this.fx, fy = this.fy, a = this.fx2, b = this.fy2, n = fx.length;
+        for (let i = 0; i < n; i++) {
+          const x = i % cols;
+          const l = x > 0 ? i - 1 : i, r = x < cols - 1 ? i + 1 : i, u = i >= cols ? i - cols : i, d = i + cols < n ? i + cols : i;
+          a[i] = fx[i] * 0.6 + (fx[l] + fx[r] + fx[u] + fx[d]) * 0.1;
+          b[i] = fy[i] * 0.6 + (fy[l] + fy[r] + fy[u] + fy[d]) * 0.1;
+        }
+        this.fx = a; this.fx2 = fx; this.fy = b; this.fy2 = fy;
+      }
+      const FX = this.fx, FY = this.fy;
+      let mx = 0;
+      for (let i = 0; i < FX.length; i++) {
+        FX[i] *= 0.978; FY[i] *= 0.978;
+        const m = Math.abs(FX[i]) + Math.abs(FY[i]);
+        if (m > mx) mx = m;
+      }
+      if (mx < 0.002) { FX.fill(0); FY.fill(0); this.flowActive = false; }
+    }
+
+    diffuseNut() {
+      const n = this.nut, a = this.nut2, cols = this.ncols, len = n.length;
+      for (let i = 0; i < len; i++) {
+        const x = i % cols;
+        const l = x > 0 ? i - 1 : i, r = x < cols - 1 ? i + 1 : i, u = i >= cols ? i - cols : i, d = i + cols < len ? i + cols : i;
+        a[i] = n[i] * 0.8 + (n[l] + n[r] + n[u] + n[d]) * 0.05;
+      }
+      this.nut = a; this.nut2 = n;
+    }
+
+    mutAt(x, y) {
+      for (const z of this.mutZones) {
+        const dx = x - z.x, dy = y - z.y;
+        if (dx * dx + dy * dy < z.r * z.r) return 5;
+      }
+      return 1;
+    }
+
+    // ---------- interactions ----------
+    setSpot(x, y, on) {
+      this.spot.on = on;
+      if (on) { this.spot.x = x; this.spot.y = y; }
+    }
+
+    meteor(x, y) {
+      const R = 90;
+      const c = this.nc;
+      const x0 = Math.max(0, Math.floor((x - R) / c)), x1 = Math.min(this.ncols - 1, Math.ceil((x + R) / c));
+      const y0 = Math.max(0, Math.floor((y - R) / c)), y1 = Math.min(this.nrows - 1, Math.ceil((y + R) / c));
+      for (let iy = y0; iy <= y1; iy++) {
+        for (let ix = x0; ix <= x1; ix++) {
+          const d = Math.hypot(ix * c + c / 2 - x, iy * c + c / 2 - y);
+          if (d < R) { const i = iy * this.ncols + ix; this.nut[i] = Math.min(4, this.nut[i] + 2.2 * (1 - d / R)); }
+        }
+      }
+      const BR = 130;
+      for (let sp = 0; sp < 4; sp++) {
+        for (const e of this.pop[sp]) {
+          const d = Math.hypot(e.x - x, e.y - y);
+          if (d < BR) e.energy = Math.min(e.maxE, e.energy + e.maxE * (sp === PLANT ? 0.4 : 0.25) * (1 - d / BR));
+        }
+      }
+      const FR = 160, fc = this.fc;
+      const fx0 = Math.max(0, Math.floor((x - FR) / fc)), fx1 = Math.min(this.fcols - 1, Math.ceil((x + FR) / fc));
+      const fy0 = Math.max(0, Math.floor((y - FR) / fc)), fy1 = Math.min(this.frows - 1, Math.ceil((y + FR) / fc));
+      for (let iy = fy0; iy <= fy1; iy++) {
+        for (let ix = fx0; ix <= fx1; ix++) {
+          const dx = ix * fc - x, dy = iy * fc - y, d = Math.hypot(dx, dy);
+          if (d < FR && d > 1) {
+            const i = iy * this.fcols + ix, w = 2.2 * (1 - d / FR);
+            this.fx[i] += dx / d * w; this.fy[i] += dy / d * w;
+          }
+        }
+      }
+      this.flowActive = true;
+      this.mutZones.push({ x, y, r: 150, until: this.tick + 900 });
+      this.events.push({ t: 'meteor', x, y });
+    }
+
+    pick(x, y) {
+      let best = null, bd = Infinity;
+      for (let sp = 3; sp >= 0; sp--) {
+        for (const e of this.pop[sp]) {
+          if (e.dead) continue;
+          const d = Math.hypot(e.x - x, e.y - y) - e.r - (sp > 0 ? 6 : 0);
+          if (d < 14 && d < bd) { bd = d; best = e; }
+        }
+      }
+      return best;
+    }
+
+    findHeir(e) {
+      let best = null, bs = -Infinity;
+      for (const o of this.pop[e.sp]) {
+        if (o.dead || o.lin !== e.lin) continue;
+        const s = o.gen * 1000 - Math.hypot(o.x - e.x, o.y - e.y);
+        if (s > bs) { bs = s; best = o; }
+      }
+      return best;
+    }
+
+    lineageCount(sp, lin) {
+      let n = 0;
+      for (const o of this.pop[sp]) if (!o.dead && o.lin === lin) n++;
+      return n;
+    }
+
+    averages(sp) {
+      const P = this.pop[sp];
+      const a = { size: 0, speed: 0, sense: 0, n: 0 };
+      for (const e of P) { if (e.dead) continue; a.size += e.g.size; a.speed += e.g.speed; a.sense += e.g.sense; a.n++; }
+      if (a.n) { a.size /= a.n; a.speed /= a.n; a.sense /= a.n; }
+      return a;
+    }
+
+    // ---------- simulation ----------
+    step() {
+      const t = ++this.tick;
+      const ph = (t % C.dayLength) / C.dayLength;
+      this.phase = ph;
+      this.daylight = 0.32 + 0.68 * Math.pow(clamp((Math.sin(ph * Math.PI * 2) + 0.2) / 1.2, 0, 1), 0.6);
+
+      const s = this.spot;
+      if (s.on) { s.hold++; s.s += (1 - s.s) * 0.06; s.r = 90 + Math.min(130, s.hold * 0.5); }
+      else { s.hold = 0; s.s *= 0.94; if (s.s < 0.01) s.s = 0; }
+
+      this.updateFlow();
+      if (t % 12 === 0) this.diffuseNut();
+      if (this.mutZones.length && t % 30 === 0) this.mutZones = this.mutZones.filter(z => z.until > t);
+
+      this.gP.reset(this.w, this.h); for (const p of this.pop[PLANT]) if (!p.dead) this.gP.add(p);
+      this.gG.reset(this.w, this.h); for (const e of this.pop[GRAZER]) if (!e.dead) this.gG.add(e);
+      this.gR.reset(this.w, this.h); for (const e of this.pop[PRED]) if (!e.dead) this.gR.add(e);
+      this.gD.reset(this.w, this.h); for (const d of this.det) this.gD.add(d);
+
+      this.updatePlants();
+      this.updateSpores();
+      for (let sp = 1; sp <= 3; sp++) {
+        const P = this.pop[sp];
+        for (let i = 0, n = P.length; i < n; i++) {
+          const e = P[i];
+          if (e.dead) continue;
+          if (sp === GRAZER) this.updateGrazer(e);
+          else if (sp === PRED) this.updatePred(e);
+          else this.updateDecomp(e);
+          if (e.dead) continue;
+          if (e.energy <= 0) this.kill(e, 'starved');
+          else if (e.age > e.life) this.kill(e, 'old');
+          else this.tryRepro(e);
+        }
+      }
+      this.updateDet();
+
+      for (let sp = 0; sp < 4; sp++) {
+        const P = this.pop[sp];
+        let j = 0;
+        for (let i = 0; i < P.length; i++) if (!P[i].dead) P[j++] = P[i];
+        P.length = j;
+      }
+      if (t % 30 === 0) this.sample();
+      if (t % 120 === 0) this.balance();
+      if (this.events.length > 400) this.events.splice(0, this.events.length - 400);
+    }
+
+    updatePlants() {
+      const P = this.pop[PLANT], V = this.V, cap = this.cap(PLANT), sporeCap = Math.round(C.sporeCap * this.k);
+      for (let i = 0, n = P.length; i < n; i++) {
+        const p = P[i];
+        if (p.dead) continue;
+        p.age++;
+        if (this.flowActive) {
+          this.userFlowAt(p.ax, p.ay, V);
+          p.ax = clamp(p.ax + V.x * 0.1, 3, this.w - 3); p.ay = clamp(p.ay + V.y * 0.1, 3, this.h - 3);
+          p.x = p.ax; p.y = p.ay;
+        }
+        if (p.age > p.life) { this.killPlant(p, 'old'); continue; }
+        if (p.energy <= 0.05) { this.killPlant(p, 'eaten'); continue; }
+        const L = this.lightAt(p.x, p.y);
+        p.light = L;
+        if (p.energy < p.maxE) {
+          const ni = this.nutIdx(p.x, p.y), nv = this.nut[ni];
+          const gr = C.plantGrowth * L * (0.5 + 0.5 * Math.min(1.4, nv));
+          p.energy = Math.min(p.maxE, p.energy + gr);
+          this.nut[ni] = Math.max(0, nv - gr * 0.015);
+        }
+        p.r = 1.3 + Math.sqrt(Math.max(0, p.energy)) * 0.85;
+        if (p.energy > 0.65 * p.maxE && --p.cd <= 0) {
+          p.cd = rr(C.plantSporeCD[0], C.plantSporeCD[1]) / Math.max(0.35, Math.min(2, L));
+          const total = P.length + this.spores.length;
+          if (total < cap && this.spores.length < sporeCap && rand() < 1 - total / cap) {
+            const a = rand() * 6.2832, v = rr(0.5, 1.4);
+            this.spores.push({
+              x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(40, 130),
+              g: this.mutate(p.g, this.mutAt(p.x, p.y)), gen: p.gen + 1, lin: p.lin,
+            });
+            p.energy -= 5; p.kids++;
+          }
+        }
+      }
+    }
+
+    killPlant(p, cause) {
+      p.dead = cause;
+      this.stats.deaths[PLANT]++;
+      if (cause === 'old') {
+        this.addDet(p.x, p.y, p.maxE * 0.15 + Math.max(0, p.energy) * 0.3);
+        // seed rain: a dying plant scatters spores so grazed meadows can replace themselves
+        if (this.spores.length < C.sporeCap * this.k) {
+          for (let k = 0; k < C.seedRain; k++) {
+            const a = rand() * 6.2832, v = rr(0.4, 1.2);
+            this.spores.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(30, 110), g: this.mutate(p.g, this.mutAt(p.x, p.y)), gen: p.gen + 1, lin: p.lin });
+          }
+        }
+      }
+    }
+
+    updateSpores() {
+      const S = this.spores, V = this.V, P = this.pop[PLANT], cap = this.cap(PLANT), tmp = this.tmp;
+      let j = 0;
+      for (let i = 0; i < S.length; i++) {
+        const s = S[i];
+        this.flowAt(s.x, s.y, V);
+        s.x += s.vx + V.x; s.y += s.vy + V.y; s.vx *= 0.96; s.vy *= 0.96;
+        if (s.x < 2 || s.x > this.w - 2 || s.y < 2 || s.y > this.h - 2) continue;
+        if (--s.life > 0) { S[j++] = s; continue; }
+        if (P.length >= cap) continue;
+        this.gP.query(s.x, s.y, 14, tmp);
+        let crowd = 0;
+        for (let k = 0; k < tmp.length; k++) {
+          const p = tmp[k];
+          if (!p.dead && (p.x - s.x) * (p.x - s.x) + (p.y - s.y) * (p.y - s.y) < 196) crowd++;
+        }
+        if (crowd >= 2) continue;
+        if (rand() > 0.5 + this.nut[this.nutIdx(s.x, s.y)] * 0.4) continue;
+        this.spawnPlant(s.x, s.y, 3, s.g, s.gen, s.lin);
+        this.stats.births[PLANT]++;
+        this.noteGen(PLANT, s.gen);
+      }
+      S.length = j;
+    }
+
+    edge(e, out) {
+      const m = 36, w = this.w, h = this.h;
+      out.x = e.x < m ? (m - e.x) / m * 2.5 : e.x > w - m ? -(e.x - (w - m)) / m * 2.5 : 0;
+      out.y = e.y < m ? (m - e.y) / m * 2.5 : e.y > h - m ? -(e.y - (h - m)) / m * 2.5 : 0;
+      return out;
+    }
+
+    move(e, ax, ay, mul, turn, extra, metK) {
+      const E = this.edge(e, this.E);
+      ax += E.x; ay += E.y;
+      const al = Math.hypot(ax, ay);
+      let tx = 0, ty = 0;
+      if (al > 1e-6) { const s = e.ms * mul * Math.min(1, al); tx = ax / al * s; ty = ay / al * s; }
+      e.vx += (tx - e.vx) * turn; e.vy += (ty - e.vy) * turn;
+      const V = this.flowAt(e.x, e.y, this.V);
+      e.x += e.vx + V.x * 0.5; e.y += e.vy + V.y * 0.5;
+      const w = this.w, h = this.h;
+      if (e.x < 2) { e.x = 2; e.vx = Math.abs(e.vx); } else if (e.x > w - 2) { e.x = w - 2; e.vx = -Math.abs(e.vx); }
+      if (e.y < 2) { e.y = 2; e.vy = Math.abs(e.vy); } else if (e.y > h - 2) { e.y = h - 2; e.vy = -Math.abs(e.vy); }
+      const sp = Math.hypot(e.vx, e.vy), v = sp / C.speedRef[e.sp];
+      e.energy -= (e.bm + e.mm * v * v) * (metK || 1) + (extra || 0);
+      e.age++;
+      e.phase += 0.1 + sp * 0.18;
+    }
+
+    updateGrazer(e) {
+      const tmp = this.tmp;
+      let ax = 0, ay = 0, mul = 1, close = 0;
+      e.state = 'wander';
+      // Boids: cohesion / alignment / separation with nearby kin
+      const fr = e.sr * 0.55, fr2 = fr * fr;
+      this.gG.query(e.x, e.y, fr, tmp);
+      let n = 0, cx = 0, cy = 0, vx = 0, vy = 0, sx = 0, sy = 0;
+      for (let i = 0; i < tmp.length && n < 14; i++) {
+        const o = tmp[i];
+        if (o === e || o.dead) continue;
+        const dx = o.x - e.x, dy = o.y - e.y, d2 = dx * dx + dy * dy;
+        if (d2 > fr2) continue;
+        n++; cx += dx; cy += dy; vx += o.vx; vy += o.vy;
+        const m = (e.r + o.r) * 2.6;
+        if (d2 < m * m) {
+          close++;
+          const d = Math.sqrt(d2) || 0.01, k = 1 - d / m;
+          sx -= dx / d * k; sy -= dy / d * k;
+        }
+      }
+      if (n) {
+        let l = Math.hypot(cx, cy) || 1;
+        ax += cx / l * 0.3; ay += cy / l * 0.3;
+        l = Math.hypot(vx, vy) || 1;
+        ax += vx / l * 0.45; ay += vy / l * 0.45;
+        ax += sx * 1.6; ay += sy * 1.6;
+      }
+      // flee predators
+      const sr2 = e.sr * e.sr;
+      this.gR.query(e.x, e.y, e.sr, tmp);
+      let fx = 0, fy = 0, threat = false;
+      for (let i = 0; i < tmp.length; i++) {
+        const o = tmp[i];
+        if (o.dead) continue;
+        const dx = e.x - o.x, dy = e.y - o.y, d2 = dx * dx + dy * dy;
+        if (d2 > sr2) continue;
+        const d = Math.sqrt(d2) || 0.01, w = 1.2 - d / e.sr;
+        fx += dx / d * w; fy += dy / d * w; threat = true;
+      }
+      if (threat) {
+        const l = Math.hypot(fx, fy) || 1;
+        ax += fx / l * 3.2; ay += fy / l * 3.2; mul = 1.25; e.state = 'flee';
+      }
+      // forage
+      const hunger = 1 - e.energy / e.maxE;
+      const forage = hunger > 0.1 && !(threat && hunger < 0.6);
+      this.gP.query(e.x, e.y, e.sr, tmp);
+      let bestScore = 0, food = null, cover = 0;
+      const cur = e.food;
+      for (let i = 0; i < tmp.length; i++) {
+        const p = tmp[i];
+        if (p.dead) continue;
+        const dx = p.x - e.x, dy = p.y - e.y, d2 = dx * dx + dy * dy;
+        if (d2 < 400) cover++;
+        if (!forage || d2 > sr2) continue;
+        // keep munching the current plant; otherwise prefer rich plants over merely near ones
+        const avail = p.energy - C.plantFloor;
+        if (p === cur ? avail <= 0.2 : p.energy < C.grazeMin) continue;
+        const score = (p === cur ? 4 : 1) * avail / (Math.sqrt(d2) + 15);
+        if (score > bestScore) { bestScore = score; food = p; }
+      }
+      e.hidden = cover >= C.refugePlants;
+      e.food = food;
+      {
+        if (food) {
+          const d = Math.hypot(food.x - e.x, food.y - e.y) || 0.01;
+          if (d < e.r + food.r + 1.5) {
+            const bite = Math.max(0, Math.min(food.energy - C.plantFloor, C.biteRate * (0.6 + e.g.size * 0.8)));
+            food.energy -= bite; e.energy += bite * C.grazeEff;
+            ax += (food.x - e.x) / d * 0.3; ay += (food.y - e.y) / d * 0.3;
+            if (!threat) { mul = 0.15; e.state = 'eat'; }
+          } else {
+            const w = 0.5 + hunger * 2.5;
+            ax += (food.x - e.x) / d * w; ay += (food.y - e.y) / d * w;
+            if (!threat) e.state = 'seek';
+          }
+        }
+      }
+      // phototaxis toward the user's sunlight
+      const s = this.spot;
+      if (s.s > 0.05) {
+        const dx = s.x - e.x, dy = s.y - e.y, d = Math.hypot(dx, dy);
+        if (d < 340 && d > 20) { const w = 0.9 * s.s; ax += dx / d * w; ay += dy / d * w; }
+      }
+      e.wander += (rand() - 0.5) * 0.4;
+      ax += Math.cos(e.wander) * 0.3; ay += Math.sin(e.wander) * 0.3;
+      // crowding stress keeps flocks from collapsing into one blob
+      const stress = close > 5 ? Math.min(0.03, 0.0008 * (close - 5) * (close - 5)) : 0;
+      let metK = 1;
+      if (!threat && e.state !== 'eat' && this.daylight < 0.45) { mul *= 0.55; metK = 0.75; if (e.state === 'wander') e.state = 'sleep'; }
+      this.move(e, ax, ay, mul, 0.1, stress, metK);
+    }
+
+    updatePred(e) {
+      const tmp = this.tmp;
+      let ax = 0, ay = 0, mul = 0.55;
+      const ef = e.energy / e.maxE;
+      e.state = 'wander';
+      if (e.digest > 0) { e.digest--; mul = 0.28; e.state = 'digest'; }
+      else if (e.rest > 0) { e.rest--; mul = 0.3; e.state = 'rest'; }
+      else if (ef < 0.97) {
+        const sr2 = e.sr * e.sr;
+        this.gG.query(e.x, e.y, e.sr, tmp);
+        let best = sr2, tgt = null;
+        for (let i = 0; i < tmp.length; i++) {
+          const o = tmp[i];
+          if (o.dead) continue;
+          const dx = o.x - e.x, dy = o.y - e.y, d2 = dx * dx + dy * dy;
+          if (o.hidden && d2 > 625) continue;   // prey hiding in a thicket is only seen up close
+          if (d2 < best) { best = d2; tgt = o; }
+        }
+        if (tgt) {
+          const d = Math.sqrt(best);
+          if (d < e.r + tgt.r + 2) {
+            // ratio-dependent success: when hunters outnumber prey, prey slip away more often
+            const G = this.pop[GRAZER].length, R = this.pop[PRED].length;
+            if (rand() < clamp(G / (G + C.escapeK * R), 0.15, 0.95)) this.eat(e, tgt);
+            else {
+              e.rest = 90; tgt.vx = (tgt.x - e.x) / (d || 1) * tgt.ms * 1.6; tgt.vy = (tgt.y - e.y) / (d || 1) * tgt.ms * 1.6;
+              this.events.push({ t: 'escape', x: tgt.x, y: tgt.y, id: tgt.id, by: e.id });
+            }
+            e.chase = 0;
+          }
+          else {
+            const lead = Math.min(20, d / e.ms);
+            const px = tgt.x + tgt.vx * lead - e.x, py = tgt.y + tgt.vy * lead - e.y, pl = Math.hypot(px, py) || 1;
+            ax += px / pl * 2.5; ay += py / pl * 2.5; e.state = 'chase';
+            mul = d < C.lungeDist ? 1.35 : 1;   // final lunge
+            if (++e.chase > C.chaseMax) { e.rest = C.restTicks; e.chase = 0; }
+          }
+        } else {
+          e.chase = Math.max(0, e.chase - 2);
+          mul = 0.4 + (1 - ef) * 0.3;
+        }
+        e.idle = tgt ? 0 : (e.idle || 0) + 1;
+      }
+      let metK = 1;
+      if (e.idle > C.dormantAfter && e.state === 'wander') { e.state = 'dormant'; mul = 0.18; metK = 0.4; }
+      this.gR.query(e.x, e.y, 90, tmp);
+      let rivals = 0;
+      for (let i = 0; i < tmp.length; i++) {
+        const o = tmp[i];
+        if (o === e || o.dead) continue;
+        const dx = o.x - e.x, dy = o.y - e.y, d2 = dx * dx + dy * dy;
+        if (d2 < 8100) rivals++;
+        if (d2 < 3600 && d2 > 0.01) { const d = Math.sqrt(d2), k = (1 - d / 60) * 1.5; ax -= dx / d * k; ay -= dy / d * k; }
+      }
+      const crowd = Math.min(0.03, C.predCrowd * rivals * rivals);
+      if (ef < 0.2) mul *= 0.6 + ef * 2;       // starvation slows hunters down → prey refuge
+      e.wander += (rand() - 0.5) * 0.25;
+      ax += Math.cos(e.wander) * 0.35; ay += Math.sin(e.wander) * 0.35;
+      this.move(e, ax, ay, mul, 0.06, crowd, metK);
+    }
+
+    eat(p, prey) {
+      const value = Math.max(0, prey.energy) + prey.maxE * C.bodyValue;
+      p.energy = Math.min(p.maxE, p.energy + value * C.predEff);
+      p.digest = C.digestTicks; p.meals++;
+      prey.dead = 'eaten'; prey.killer = p.id;
+      this.stats.deaths[prey.sp]++;
+      this.addDet(prey.x, prey.y, value * (1 - C.predEff));
+      this.events.push({ t: 'eat', x: prey.x, y: prey.y, sp: p.sp, hue: BASE_HUE[prey.sp] + prey.g.hue, id: prey.id, by: p.id });
+    }
+
+    updateDecomp(e) {
+      const tmp = this.tmp;
+      let ax = 0, ay = 0, mul = 0.6;
+      e.state = 'wander';
+      if (e.energy < e.maxE * 0.95) {
+        const sr2 = e.sr * e.sr;
+        this.gD.query(e.x, e.y, e.sr, tmp);
+        let best = sr2, food = null;
+        for (let i = 0; i < tmp.length; i++) {
+          const d = tmp[i];
+          if (d.a <= 0.3) continue;
+          const dx = d.x - e.x, dy = d.y - e.y, d2 = dx * dx + dy * dy;
+          if (d2 < best) { best = d2; food = d; }
+        }
+        if (food) {
+          const dist = Math.sqrt(best) || 0.01;
+          if (dist < e.r + 3) {
+            const bite = Math.min(food.a, C.decompBite);
+            food.a -= bite; e.energy += bite * C.decompEff;
+            this.addNut(e.x, e.y, bite * C.decompNut);
+            mul = 0.1; e.state = 'eat';
+            if ((this.tick + e.id) % 45 === 0) this.events.push({ t: 'nutrient', x: e.x, y: e.y });
+          } else {
+            ax += (food.x - e.x) / dist * 1.3; ay += (food.y - e.y) / dist * 1.3; mul = 1; e.state = 'seek';
+          }
+        }
+      }
+      if (e.state !== 'eat') {
+        const ni = this.nutIdx(e.x, e.y), nv = this.nut[ni];
+        if (nv > 0.2) { e.energy += C.osmo * Math.min(1, nv); this.nut[ni] = nv - C.osmo * 0.5; }
+      }
+      e.wander += (rand() - 0.5) * 0.2;
+      ax += Math.cos(e.wander) * 0.4; ay += Math.sin(e.wander) * 0.4;
+      this.move(e, ax, ay, mul, 0.07, 0);
+    }
+
+    kill(e, cause) {
+      e.dead = cause;
+      this.stats.deaths[e.sp]++;
+      this.addDet(e.x, e.y, e.maxE * 0.35 + Math.max(0, e.energy) * 0.5);
+      this.events.push({ t: 'death', sp: e.sp, x: e.x, y: e.y, cause, id: e.id });
+    }
+
+    tryRepro(e) {
+      if (e.energy < C.reproFrac[e.sp] * e.maxE || e.age < C.maturity[e.sp]) return;
+      const sp = e.sp, P = this.pop[sp], cap = this.cap(sp);
+      if (P.length >= cap) return;
+      const f = P.length / cap;
+      if (rand() > (1 - f * f) * C.reproChance) return;
+      const m = this.mutAt(e.x, e.y);
+      const g = this.mutate(e.g, m);
+      const half = e.energy * 0.5;
+      e.energy = half;
+      const c = this.spawn(sp, e.x + rr(-3, 3), e.y + rr(-3, 3), g, e.gen + 1, e.lin, half * (1 - C.reproCost[sp]));
+      c.vx = -e.vx; c.vy = -e.vy; c.parent = e.id;
+      e.kids++;
+      this.stats.births[sp]++;
+      this.noteGen(sp, c.gen);
+      this.events.push({ t: 'birth', sp, x: e.x, y: e.y, hue: BASE_HUE[sp] + g.hue, mut: m > 1, id: c.id, parent: e.id });
+    }
+
+    noteGen(sp, gen) {
+      const st = this.stats;
+      if (gen <= st.maxGen[sp]) return;
+      st.maxGen[sp] = gen;
+      const m = MILESTONES[st.ms[sp]];
+      if (m !== undefined && gen >= m) { st.ms[sp]++; this.events.push({ t: 'milestone', sp, gen: m }); }
+    }
+
+    addDet(x, y, a) {
+      if (a < 0.3) return;
+      this.det.push({ x: x + rr(-2, 2), y: y + rr(-2, 2), a, age: 0, ph: rand() * 6.2832 });
+    }
+
+    updateDet() {
+      const D = this.det, V = this.V, w = this.w, h = this.h;
+      let j = 0;
+      for (let i = 0; i < D.length; i++) {
+        const d = D[i];
+        if (d.a <= 0.25) { this.addNut(d.x, d.y, Math.max(0, d.a) * C.detNut); continue; }
+        d.age++;
+        this.flowAt(d.x, d.y, V);
+        d.x = clamp(d.x + V.x * 0.9, 1, w - 1); d.y = clamp(d.y + V.y * 0.9, 1, h - 1);
+        const dec = d.a * 0.0012 + 0.001;
+        d.a -= dec;
+        this.addNut(d.x, d.y, dec * C.detNut);
+        D[j++] = d;
+      }
+      D.length = j;
+      const cap = Math.round(C.detCap * this.k);
+      if (D.length > cap) {
+        const extra = D.length - cap;
+        for (let i = 0; i < extra; i++) this.addNut(D[i].x, D[i].y, D[i].a * C.detNut);
+        D.splice(0, extra);
+      }
+    }
+
+    sample() {
+      this.hist.push([this.pop[0].length, this.pop[1].length, this.pop[2].length, this.pop[3].length]);
+      if (this.hist.length > 360) this.hist.shift();
+    }
+
+    balance() {
+      const t = this.tick;
+      for (let sp = 0; sp < 4; sp++) {
+        const n = this.pop[sp].length;
+        if (n === 0 && this.alive[sp]) { this.alive[sp] = false; this.events.push({ t: 'extinct', sp }); }
+        if (n > 0) this.alive[sp] = true;
+        if (n > this.cap(sp) * 0.85 && t - this.lastBoom[sp] > 7200) {
+          this.lastBoom[sp] = t;
+          this.events.push({ t: 'boom', sp, n });
+        }
+      }
+      // Seed-bank / immigration safety net: a few individuals drift in from outside.
+      for (let sp = 0; sp < 4; sp++) {
+        if (this.pop[sp].length >= C.minPop[sp] || t - this.lastImm[sp] < 2400) continue;
+        if (sp === PRED && this.pop[GRAZER].length < 40) continue;
+        if (sp === GRAZER && this.pop[PLANT].length < 60) continue;
+        this.lastImm[sp] = t;
+        this.immigrate(sp);
+      }
+    }
+
+    immigrate(sp) {
+      const w = this.w, h = this.h, side = (rand() * 4) | 0;
+      const x = side === 0 ? 14 : side === 1 ? w - 14 : rr(40, w - 40);
+      const y = side === 2 ? 14 : side === 3 ? h - 14 : rr(40, h - 40);
+      let n;
+      if (sp === PLANT) {
+        n = 30;
+        for (let i = 0; i < n; i++) {
+          const a = rand() * 6.2832, v = rr(0.4, 1.2);
+          this.spores.push({ x: rr(20, w - 20), y: rr(20, h - 20), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(30, 90), g: this.newGenes(), gen: 0, lin: 0 });
+        }
+      } else {
+        n = sp === GRAZER ? 10 : sp === PRED ? 2 : 4;
+        for (let i = 0; i < n; i++) {
+          const e = this.spawn(sp, clamp(x + gauss() * 20, 5, w - 5), clamp(y + gauss() * 20, 5, h - 5), this.newGenes(), 0, 0);
+          e.energy = e.maxE * 0.7;
+          e.vx = (w / 2 - e.x) * 0.002; e.vy = (h / 2 - e.y) * 0.002;
+          e.immigrant = true;
+        }
+      }
+      this.stats.immigrants++;
+      this.events.push({ t: 'immigrate', sp, n, x, y });
+    }
+
+    // ---------- persistence ----------
+    toJSON() {
+      const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
+      const ge = g => [r3(g.size), r3(g.speed), r3(g.sense), r1(g.hue)];
+      const cr = [];
+      for (let sp = 1; sp <= 3; sp++) for (const e of this.pop[sp]) {
+        if (!e.dead) cr.push([sp, e.id, r1(e.x), r1(e.y), r1(e.energy), e.age, Math.round(e.life), e.gen, e.lin, e.kids, ...ge(e.g)]);
+      }
+      return {
+        v: 1, w: this.w, h: this.h, tick: this.tick, nextId: this.nextId,
+        stats: this.stats, hist: this.hist.slice(-120),
+        plants: this.pop[PLANT].filter(p => !p.dead).map(p => [p.id, r1(p.ax), r1(p.ay), r1(p.energy), p.age, Math.round(p.life), p.gen, p.lin, p.kids, ...ge(p.g)]),
+        cr,
+        det: this.det.map(d => [r1(d.x), r1(d.y), r1(d.a)]),
+        nut: { c: this.ncols, r: this.nrows, d: Array.from(this.nut, v => Math.round(v * 100) / 100) },
+      };
+    }
+
+    static fromJSON(o, w, h) {
+      if (!o || o.v !== 1 || !(o.w > 0) || !(o.h > 0)) throw new Error('bad save');
+      const W = new World(o.w, o.h);
+      W.tick = o.tick | 0; W.nextId = o.nextId | 0;
+      if (o.stats) for (const key of Object.keys(W.stats)) if (o.stats[key] !== undefined) W.stats[key] = o.stats[key];
+      W.hist = Array.isArray(o.hist) ? o.hist : [];
+      const g = a => ({ size: +a[0], speed: +a[1], sense: +a[2], hue: +a[3] });
+      for (const a of o.plants) {
+        const p = W.spawnPlant(a[1], a[2], a[3], g(a.slice(9, 13)), a[6], a[7]);
+        p.id = a[0]; p.age = a[4]; p.life = a[5]; p.kids = a[8];
+      }
+      for (const a of o.cr) {
+        const e = W.spawn(a[0], a[2], a[3], g(a.slice(10, 14)), a[7], a[8], a[4]);
+        e.id = a[1]; e.age = a[5]; e.life = a[6]; e.kids = a[9];
+      }
+      for (const d of o.det) W.det.push({ x: d[0], y: d[1], a: d[2], age: 0, ph: rand() * 6.2832 });
+      if (o.nut && o.nut.c === W.ncols && o.nut.r === W.nrows && o.nut.d.length === W.nut.length) W.nut.set(o.nut.d);
+      else W.nut.fill(0.6);
+      W.nextId = Math.max(W.nextId, ...W.pop.flat().map(e => e.id + 1), 1);
+      W.resize(w, h);
+      return W;
+    }
+  }
+
+  return { World, C, NAMES, BASE_HUE, PLANT, GRAZER, PRED, DECOMP };
+})();
+</script>
+
+<!-- ===================== Rendering, input, UI, audio ===================== -->
+<script id="app">
+(() => {
+  'use strict';
+  const { World, C, NAMES, BASE_HUE, PLANT, GRAZER, PRED, DECOMP } = SIM;
+  const VERSION = 'v1.0';
+  const SAVE_KEY = 'micro-ecosystem-save-v1';
+  const SEEN_KEY = 'micro-ecosystem-seen-help';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  const env = $('env'), life = $('life');
+  const ex = env.getContext('2d'), lx = life.getContext('2d');
+  let W = innerWidth, H = innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  let lowQ = false;
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  };
+
+  function sizeCanvases() {
+    W = Math.max(50, innerWidth); H = Math.max(50, innerHeight);
+    for (const c of [env, life]) {
+      c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+      c.style.width = W + 'px'; c.style.height = H + 'px';
+    }
+    ex.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  sizeCanvases();
+
+  // ---------- world bootstrap ----------
+  let world = null, restored = false, savedAt = 0;
+  try {
+    const raw = store.get(SAVE_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      world = World.fromJSON(o.w, W, H);
+      restored = true; savedAt = o.t || 0;
+    }
+  } catch (e) { world = null; }
+  if (!world || world.pop[1].length + world.pop[2].length + world.pop[3].length === 0) {
+    world = new World(W, H).seed();
+    restored = false;
+  }
+
+  function save() { store.set(SAVE_KEY, JSON.stringify({ t: Date.now(), w: world.toJSON() })); }
+  setInterval(save, 20000);
+  addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+  let resizeTimer = 0;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { sizeCanvases(); world.resize(W, H); }, 120);
+  });
+
+  // ---------- colour & sprite caches ----------
+  const styleCache = new Map();
+  function hsl(h, s, l, a) {
+    h = Math.round(h); l = Math.round(l); a = Math.round(a * 20) / 20;
+    const key = h * 1e7 + s * 1e4 + l * 10 + a;
+    let v = styleCache.get(key);
+    if (!v) { v = `hsla(${h},${s}%,${l}%,${a})`; styleCache.set(key, v); }
+    return v;
+  }
+  const spriteCache = new Map();
+  function sprite(h, s, l) {
+    h = Math.round(h / 4) * 4;
+    const key = h * 1e4 + s * 100 + l;
+    let c = spriteCache.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, `hsla(${h},${s}%,${l + 15}%,0.9)`);
+    gr.addColorStop(0.18, `hsla(${h},${s}%,${l}%,0.45)`);
+    gr.addColorStop(0.5, `hsla(${h},${s}%,${l - 10}%,0.12)`);
+    gr.addColorStop(1, `hsla(${h},${s}%,${l - 20}%,0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    spriteCache.set(key, c);
+    return c;
+  }
+  const nutCan = document.createElement('canvas');
+  const nutCtx = nutCan.getContext('2d');
+  let nutImg = null;
+  function updateNutCanvas() {
+    if (nutCan.width !== world.ncols || nutCan.height !== world.nrows) {
+      nutCan.width = world.ncols; nutCan.height = world.nrows; nutImg = null;
+    }
+    if (!nutImg) nutImg = nutCtx.createImageData(world.ncols, world.nrows);
+    const d = nutImg.data, n = world.nut;
+    for (let i = 0; i < n.length; i++) {
+      const v = Math.min(1, n[i] / 2.6), j = i * 4;
+      d[j] = 18 * v; d[j + 1] = 110 * v + 20 * v * v; d[j + 2] = 120 * v; d[j + 3] = 255;
+    }
+    nutCtx.putImageData(nutImg, 0, 0);
+  }
+
+  // ---------- audio (Web Audio, off by default) ----------
+  const PENTA = [0, 2, 4, 7, 9];
+  const audio = {
+    ctx: null, on: false, master: null, send: null, drone: null, droneF: null, tokens: 4, lastT: 0,
+    init() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      const ctx = this.ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.connect(ctx.destination);
+      this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(comp);
+      const delay = ctx.createDelay(1.5); delay.delayTime.value = 0.36;
+      const fb = ctx.createGain(); fb.gain.value = 0.38;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+      this.send = ctx.createGain(); this.send.gain.value = 0.5;
+      this.send.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(this.master);
+      this.drone = ctx.createGain(); this.drone.gain.value = 0.03;
+      this.droneF = ctx.createBiquadFilter(); this.droneF.type = 'lowpass'; this.droneF.frequency.value = 380;
+      this.drone.connect(this.droneF); this.droneF.connect(this.master);
+      for (const [f, det] of [[65.41, 0], [98.0, 5], [130.8, -4]]) {
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.detune.value = det;
+        const g = ctx.createGain(); g.gain.value = f > 100 ? 0.4 : 0.8;
+        o.connect(g); g.connect(this.drone); o.start();
+      }
+      return true;
+    },
+    toggle() {
+      if (!this.ctx && !this.init()) return false;
+      this.on = !this.on;
+      const t = this.ctx.currentTime;
+      if (this.on) this.ctx.resume();
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setTargetAtTime(this.on ? 0.55 : 0, t, 0.25);
+      if (!this.on) setTimeout(() => { if (!this.on) this.ctx.suspend(); }, 1200);
+      return this.on;
+    },
+    note(semi, x, type, vol, dur) {
+      if (!this.on || !this.ctx) return;
+      const now = performance.now();
+      this.tokens = Math.min(4, this.tokens + (now - this.lastT) * 0.003); this.lastT = now;
+      if (this.tokens < 1) return;
+      this.tokens -= 1;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = 261.63 * Math.pow(2, semi / 12);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      let out = g;
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(x / W * 1.6 - 0.8, -0.9, 0.9); g.connect(p); out = p; }
+      o.connect(g); out.connect(this.master); out.connect(this.send);
+      o.start(t); o.stop(t + dur + 0.05);
+    },
+    penta(oct) { const k = (Math.random() * 5) | 0; return PENTA[k] + 12 * oct; },
+    day(d) {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.droneF.frequency.setTargetAtTime(220 + d * 420, t, 2);
+      this.drone.gain.setTargetAtTime(0.02 + (1 - d) * 0.025, t, 2);
+    },
+  };
+
+  // ---------- effects ----------
+  const fx = [];
+  function addFx(o) { if (fx.length < 500) fx.push(o); }
+  const ring = (x, y, r0, r1, lifeT, h, a, w) => addFx({ k: 'ring', x, y, r0, r1, life: lifeT, max: lifeT, h, a, w: w || 1 });
+
+  // ---------- selection / inspector ----------
+  let sel = null, selDeadAt = 0, selHeirTried = false;
+  const inspector = $('inspector');
+  const STATE_JA = { eat: '食事中', seek: '餌を探している', flee: '逃げている！', chase: '獲物を追跡中', digest: '消化中', rest: '息切れ休憩', wander: 'ただよっている', grow: '光合成中' };
+  const CAUSE_JA = { eaten: '捕食されました', starved: '餓死しました', old: '寿命を全うしました' };
+
+  function select(e) {
+    sel = e; selDeadAt = 0; selHeirTried = false;
+    inspector.classList.toggle('hidden', !e);
+    document.body.classList.toggle('inspecting', !!e);
+    if (e) renderInspector();
+  }
+
+  function geneRow(label, v, avg, h) {
+    return `<div class="row"><label>${label}</label><div class="bar"><i style="width:${(v * 100).toFixed(1)}%;background:${hsl(h, 80, 60, 0.9)}"></i><u style="left:calc(${(avg * 100).toFixed(1)}% - 1px)"></u></div></div>`;
+  }
+
+  function fmtAge(ticks) {
+    const s = Math.floor(ticks / 60);
+    return s < 60 ? `${s}秒` : `${Math.floor(s / 60)}分${s % 60}秒`;
+  }
+
+  function renderInspector() {
+    if (!sel) return;
+    const e = sel, h = BASE_HUE[e.sp] + e.g.hue;
+    const col = hsl(h, 85, 62, 1);
+    let html = `<button class="close" id="inspClose" title="閉じる (Esc)">×</button>`;
+    html += `<div class="ih"><i style="color:${col};background:${col}"></i>${NAMES[e.sp]} <span>#${e.id} · 第${e.gen}世代</span></div>`;
+    if (e.dead) {
+      html += `<div class="st"><b>${CAUSE_JA[e.dead] || '死亡しました'}</b>（享年 ${fmtAge(e.age)}・子 ${e.kids}）</div>`;
+      const heirs = world.lineageCount(e.sp, e.lin);
+      html += `<div class="note">${heirs > 0 ? `この系統はまだ ${heirs} 匹が生きています。子孫に追跡を切り替えます…` : 'この系統は途絶えました。'}</div>`;
+    } else {
+      const avg = e.sp === PLANT ? null : world.averages(e.sp);
+      html += `<div class="st">状態 <b>${STATE_JA[e.state] || e.state}</b>・年齢 <b>${fmtAge(e.age)}</b>・子 <b>${e.kids}</b>${e.sp === PRED ? `・捕食 <b>${e.meals}</b>` : ''}</div>`;
+      html += `<div class="row"><label>エネルギー</label><div class="bar"><i style="width:${clamp(e.energy / e.maxE, 0, 1) * 100}%;background:linear-gradient(90deg,${hsl(h, 80, 45, 1)},${hsl(h, 90, 70, 1)})"></i></div></div>`;
+      if (e.sp === PLANT) {
+        html += geneRow('大きさ', e.g.size, e.g.size, h);
+        html += `<div class="note">光の強さ ${(e.light * 100).toFixed(0)}% ・ 飛ばした胞子 ${e.kids}</div>`;
+      } else {
+        html += geneRow('大きさ', e.g.size, avg.size, h);
+        html += geneRow('速さ', e.g.speed, avg.speed, h);
+        html += geneRow('知覚', e.g.sense, avg.sense, h);
+        const lin = world.lineageCount(e.sp, e.lin);
+        html += `<div class="note">白い目盛りは${NAMES[e.sp]}全体の平均。同じ系統の仲間 ${lin} 匹${e.immigrant ? '・外から流れ着いた個体' : ''}</div>`;
+      }
+    }
+    inspector.innerHTML = html;
+    $('inspClose').onclick = () => select(null);
+  }
+
+  // ---------- toasts ----------
+  const toastsEl = $('toasts');
+  function toast(msg, sp) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    const col = sp === undefined ? '#cfe8ff' : hsl(BASE_HUE[sp], 85, 62, 1);
+    el.innerHTML = `<i style="color:${col};background:${col}"></i><span></span>`;
+    el.querySelector('span').textContent = msg;
+    toastsEl.appendChild(el);
+    while (toastsEl.children.length > 4) toastsEl.firstChild.remove();
+    setTimeout(() => el.classList.add('out'), 5200);
+    setTimeout(() => el.remove(), 5900);
+  }
+
+  // ---------- events from the simulation ----------
+  function drainEvents() {
+    const ev = world.events;
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i];
+      switch (e.t) {
+        case 'birth':
+          ring(e.x, e.y, 2, e.sp === PRED ? 22 : 12, 32, e.hue, e.mut ? 0.9 : 0.5);
+          if (e.sp === GRAZER) audio.note(audio.penta(1), e.x, 'sine', 0.05, 1.4);
+          else if (e.sp === PRED) audio.note(audio.penta(-1), e.x, 'triangle', 0.07, 2.2);
+          else audio.note(audio.penta(2), e.x, 'sine', 0.025, 1.0);
+          if (sel && !sel.dead && e.parent === sel.id) toast(`観察中の${NAMES[e.sp]}が分裂しました（子 ${sel.kids} 匹目）`, e.sp);
+          break;
+        case 'eat':
+          for (let k = 0; k < 9; k++) {
+            const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.8;
+            addFx({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 26, max: 26, h: e.hue });
+          }
+          ring(e.x, e.y, 3, 18, 22, BASE_HUE[PRED], 0.6);
+          audio.note(audio.penta(0), e.x, 'triangle', 0.045, 0.7);
+          break;
+        case 'escape':
+          ring(e.x, e.y, 2, 14, 18, BASE_HUE[GRAZER], 0.8, 1.5);
+          if (sel && !sel.dead && sel.id === e.id) toast('観察中の草食虫が捕食者から逃げ切りました！', GRAZER);
+          break;
+        case 'death':
+          if (e.cause !== 'eaten') ring(e.x, e.y, 6, 2, 40, 30, 0.35);
+          break;
+        case 'nutrient':
+          ring(e.x, e.y, 3, 22, 50, 150, 0.4);
+          break;
+        case 'meteor':
+          addFx({ k: 'meteor', x: e.x, y: e.y, life: 20, max: 20 });
+          for (let k = 0; k < 3; k++) addFx({ k: 'ring', x: e.x, y: e.y, r0: 4, r1: 150 + k * 40, life: 70 + k * 18, max: 70 + k * 18, h: 270, a: 0.8 - k * 0.2, w: 2, delay: 20 + k * 10 });
+          audio.note(-12, e.x, 'sine', 0.09, 3.5);
+          setTimeout(() => { audio.note(-5, e.x, 'sine', 0.06, 3); audio.note(4, e.x, 'sine', 0.05, 3); }, 300);
+          break;
+        case 'immigrate':
+          toast(e.sp === PLANT ? `どこからか胞子が流れ着きました` : `${NAMES[e.sp]}が ${e.n} 匹、外の世界から流れ着きました`, e.sp);
+          if (e.sp !== PLANT) ring(e.x, e.y, 10, 90, 80, BASE_HUE[e.sp], 0.6, 1.5);
+          break;
+        case 'extinct':
+          toast(`${NAMES[e.sp]}が絶滅しました…`, e.sp);
+          break;
+        case 'boom':
+          if (e.sp !== PLANT) toast(`${NAMES[e.sp]}が大繁殖しています（${e.n} 匹）`, e.sp);
+          break;
+        case 'milestone':
+          toast(`${NAMES[e.sp]}が第 ${e.gen} 世代に到達しました`, e.sp);
+          break;
+      }
+    }
+    ev.length = 0;
+  }
+
+  // ---------- drawing ----------
+  const caustics = Array.from({ length: 5 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: 0.35 + Math.random() * 0.3, sx: (Math.random() - 0.5) * 0.00004, sy: (Math.random() - 0.5) * 0.00004, ph: i }));
+
+  function drawEnv(t) {
+    const day = world.daylight;
+    ex.globalCompositeOperation = 'source-over';
+    ex.globalAlpha = 1;
+    const g = ex.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `hsl(${212 + (1 - day) * 18},60%,${2.5 + day * 8}%)`);
+    g.addColorStop(1, `hsl(${228 + (1 - day) * 10},60%,${1.2 + day * 3}%)`);
+    ex.fillStyle = g; ex.fillRect(0, 0, W, H);
+
+    ex.globalCompositeOperation = 'lighter';
+    // drifting underwater light during the day
+    if (!lowQ && day > 0.35) {
+      const sp = sprite(195, 60, 55), m = Math.max(W, H);
+      ex.globalAlpha = (day - 0.35) * 0.11;
+      for (const c of caustics) {
+        c.x += c.sx * 16; c.y += c.sy * 16;
+        if (c.x < -0.2 || c.x > 1.2) c.sx *= -1;
+        if (c.y < -0.2 || c.y > 1.2) c.sy *= -1;
+        const R = m * c.r * (1 + 0.08 * Math.sin(t * 0.4 + c.ph));
+        ex.drawImage(sp, c.x * W - R, c.y * H - R, R * 2, R * 2);
+      }
+    }
+    // nutrient haze
+    ex.globalAlpha = 0.5;
+    ex.imageSmoothingEnabled = true;
+    ex.drawImage(nutCan, 0, 0, world.ncols * world.nc, world.nrows * world.nc);
+    // mutation zones
+    for (const z of world.mutZones) {
+      const left = (z.until - world.tick) / 900;
+      if (left <= 0) continue;
+      ex.globalAlpha = Math.min(1, left * 3) * 0.08;
+      const R = z.r * (1 + 0.04 * Math.sin(t * 3));
+      ex.drawImage(sprite(275, 90, 60), z.x - R, z.y - R, R * 2, R * 2);
+    }
+    // user sunlight
+    const s = world.spot;
+    if (s.s > 0.01) {
+      const R = s.r * 1.25;
+      ex.globalAlpha = s.s * 0.55;
+      ex.drawImage(sprite(46, 100, 62), s.x - R, s.y - R, R * 2, R * 2);
+      ex.globalAlpha = s.s * 0.25;
+      ex.drawImage(sprite(46, 100, 75), s.x - R * 0.35, s.y - R * 0.35, R * 0.7, R * 0.7);
+    }
+    ex.globalAlpha = 1;
+
+    // detritus
+    ex.globalCompositeOperation = 'source-over';
+    ex.fillStyle = 'rgba(215,180,130,0.42)';
+    for (const d of world.det) {
+      const z = 0.8 + Math.min(2.2, d.a / 10);
+      ex.fillRect(d.x - z / 2, d.y - z / 2, z, z);
+    }
+
+    // plants
+    ex.globalCompositeOperation = 'lighter';
+    const night = 1 - day;
+    for (const p of world.pop[PLANT]) {
+      const h = BASE_HUE[PLANT] + p.g.hue, r = p.r, en = clamp(p.energy / p.maxE, 0, 1);
+      if (!lowQ) {
+        const R = r * 3.6;
+        ex.globalAlpha = 0.16 + en * 0.22 + night * 0.18;
+        ex.drawImage(sprite(h, 80, 50), p.x - R, p.y - R, R * 2, R * 2);
+        ex.globalAlpha = 1;
+      }
+      const sway = Math.sin(t * 1.1 + p.phase) * 0.3, len = r * 2.1 + 2.5;
+      ex.strokeStyle = hsl(h, 70, 40 + en * 22, 0.75);
+      ex.lineWidth = 1;
+      ex.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = p.phase * 2 + k * 2.094 + sway;
+        ex.moveTo(p.x, p.y);
+        ex.quadraticCurveTo(p.x + Math.cos(a + 0.7) * len * 0.6, p.y + Math.sin(a + 0.7) * len * 0.6, p.x + Math.cos(a) * len, p.y + Math.sin(a) * len);
+      }
+      ex.stroke();
+      ex.fillStyle = hsl(h, 80, 55 + en * 25, 0.95);
+      ex.beginPath(); ex.arc(p.x, p.y, Math.max(0.9, r * 0.45), 0, 6.2832); ex.fill();
+    }
+
+    // env-layer effects
+    for (const f of fx) {
+      if (f.delay > 0) continue;
+      const k = 1 - f.life / f.max;
+      if (f.k === 'ring') {
+        ex.globalAlpha = f.a * (1 - k);
+        ex.strokeStyle = hsl(f.h, 90, 65, 1);
+        ex.lineWidth = f.w;
+        ex.beginPath(); ex.arc(f.x, f.y, f.r0 + (f.r1 - f.r0) * (1 - (1 - k) * (1 - k)), 0, 6.2832); ex.stroke();
+      } else if (f.k === 'meteor') {
+        const sc = 1 + (1 - k) * 5;
+        ex.globalAlpha = 0.25 + k * 0.75;
+        ex.drawImage(sprite(275, 90, 70), f.x - 18 * sc, f.y - 18 * sc, 36 * sc, 36 * sc);
+        ex.fillStyle = '#f2e6ff';
+        ex.beginPath();
+        ex.moveTo(f.x, f.y - 6 * sc); ex.lineTo(f.x + 3.5 * sc, f.y); ex.lineTo(f.x, f.y + 6 * sc); ex.lineTo(f.x - 3.5 * sc, f.y);
+        ex.closePath(); ex.fill();
+        if (f.life === 1) addFx({ k: 'flash', x: f.x, y: f.y, life: 26, max: 26 });
+      } else if (f.k === 'flash') {
+        ex.globalAlpha = (1 - k) * 0.8;
+        const R = 60 + k * 120;
+        ex.drawImage(sprite(280, 80, 75), f.x - R, f.y - R, R * 2, R * 2);
+      } else if (f.k === 'streak') {
+        ex.globalAlpha = (1 - k) * 0.35;
+        ex.strokeStyle = 'rgba(170,220,255,1)';
+        ex.lineWidth = 1.5;
+        ex.beginPath(); ex.moveTo(f.x, f.y); ex.lineTo(f.x2, f.y2); ex.stroke();
+      }
+    }
+    ex.globalAlpha = 1;
+
+    // selection reticle
+    if (sel && !sel.dead) {
+      ex.globalCompositeOperation = 'source-over';
+      const R = sel.r * 1.6 + 14 + Math.sin(t * 4) * 2;
+      ex.strokeStyle = 'rgba(235,248,255,0.95)';
+      ex.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const a = t * 1.2 + k * Math.PI / 2;
+        ex.beginPath(); ex.arc(sel.x, sel.y, R, a, a + 0.75); ex.stroke();
+        const c = Math.cos(a + 0.375), s2 = Math.sin(a + 0.375);
+        ex.beginPath(); ex.moveTo(sel.x + c * (R + 3), sel.y + s2 * (R + 3)); ex.lineTo(sel.x + c * (R + 9), sel.y + s2 * (R + 9)); ex.stroke();
+      }
+      ex.strokeStyle = 'rgba(235,248,255,0.18)';
+      ex.lineWidth = 1;
+      ex.beginPath(); ex.arc(sel.x, sel.y, sel.sp === PLANT ? sel.r * 2 : sel.sr || R * 2, 0, 6.2832); ex.stroke();
+    }
+  }
+
+  function drawLife(t) {
+    // fade previous frame → soft motion trails
+    lx.globalCompositeOperation = 'destination-out';
+    lx.globalAlpha = 1;
+    lx.fillStyle = `rgba(0,0,0,${Math.min(0.5, 0.2 * Math.sqrt(speed))})`;   // keep trails similar at 2×/4×
+    lx.fillRect(0, 0, W, H);
+    lx.globalCompositeOperation = 'lighter';
+    const night = 1 - world.daylight, glowK = 1 + night * 0.7;
+
+    // spores
+    lx.fillStyle = 'hsla(130,90%,72%,0.85)';
+    for (const s of world.spores) lx.fillRect(s.x - 0.8, s.y - 0.8, 1.6, 1.6);
+
+    // decomposers
+    for (const e of world.pop[DECOMP]) {
+      const h = BASE_HUE[DECOMP] + e.g.hue, r = e.r * (1 + 0.15 * Math.sin(e.phase * 0.5));
+      const R = r * 4;
+      lx.globalAlpha = 0.35 * glowK;
+      lx.drawImage(sprite(h, 95, 55), e.x - R, e.y - R, R * 2, R * 2);
+      lx.globalAlpha = 1;
+      lx.fillStyle = hsl(h, 95, 60, 0.85);
+      lx.beginPath(); lx.arc(e.x, e.y, r, 0, 6.2832); lx.fill();
+      lx.fillStyle = hsl(h, 100, 75, 0.9);
+      for (let k = 0; k < 3; k++) {
+        const a = e.phase * 0.3 + k * 2.094;
+        lx.fillRect(e.x + Math.cos(a) * r * 1.9 - 0.7, e.y + Math.sin(a) * r * 1.9 - 0.7, 1.4, 1.4);
+      }
+    }
+
+    // grazers
+    for (const e of world.pop[GRAZER]) {
+      const h = BASE_HUE[GRAZER] + e.g.hue, r = e.r, en = clamp(e.energy / e.maxE, 0, 1);
+      const R = r * 4.2, hid = e.hidden ? 0.55 : 1;   // grazers hiding in a thicket glow dimmer
+      lx.globalAlpha = (0.25 + en * 0.3) * glowK * hid;
+      lx.drawImage(sprite(h, 95, 60), e.x - R, e.y - R, R * 2, R * 2);
+      lx.globalAlpha = 1;
+      const ang = Math.atan2(e.vy, e.vx), c = Math.cos(ang), s = Math.sin(ang);
+      lx.setTransform(DPR * c, DPR * s, -DPR * s, DPR * c, DPR * e.x, DPR * e.y);
+      lx.fillStyle = hsl(h, 90, 48 + en * 27, 0.9 * hid);
+      lx.beginPath();
+      lx.moveTo(r * 1.5, 0);
+      lx.quadraticCurveTo(0, r * 1.15, -r * 1.3, 0);
+      lx.quadraticCurveTo(0, -r * 1.15, r * 1.5, 0);
+      lx.fill();
+      const w = Math.sin(e.phase) * r * 0.9;
+      lx.strokeStyle = hsl(h, 90, 65, 0.55);
+      lx.lineWidth = 0.9;
+      lx.beginPath(); lx.moveTo(-r * 1.1, 0); lx.quadraticCurveTo(-r * 2.1, w, -r * 3.1, -w * 0.5); lx.stroke();
+      lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    // predators
+    for (const e of world.pop[PRED]) {
+      const h = BASE_HUE[PRED] + e.g.hue, r = e.r, en = clamp(e.energy / e.maxE, 0, 1);
+      const R = r * 4.4;
+      lx.globalAlpha = (0.3 + en * 0.3 + (e.digest > 0 ? 0.25 : 0)) * glowK;
+      lx.drawImage(sprite(h, 90, 58), e.x - R, e.y - R, R * 2, R * 2);
+      lx.globalAlpha = 1;
+      const ang = Math.atan2(e.vy, e.vx), c = Math.cos(ang), s = Math.sin(ang);
+      lx.setTransform(DPR * c, DPR * s, -DPR * s, DPR * c, DPR * e.x, DPR * e.y);
+      lx.strokeStyle = hsl(h, 85, 62, 0.6);
+      lx.lineWidth = 1.1;
+      lx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const off = (k - 1.5) * r * 0.38, wv = Math.sin(e.phase + k * 1.3) * r * 0.75;
+        lx.moveTo(-r * 0.7, off);
+        lx.quadraticCurveTo(-r * 2, off * 1.4 + wv, -r * (3 + (k & 1) * 0.8), off * 1.9 - wv * 0.6);
+      }
+      lx.stroke();
+      lx.fillStyle = hsl(h, 85, 45 + en * 25, 0.92);
+      lx.beginPath();
+      lx.moveTo(r * 1.35, 0);
+      lx.bezierCurveTo(r * 0.9, r * 1.0, -r * 0.9, r * 0.95, -r * 1.0, 0);
+      lx.bezierCurveTo(-r * 0.9, -r * 0.95, r * 0.9, -r * 1.0, r * 1.35, 0);
+      lx.fill();
+      lx.fillStyle = hsl(h, 100, e.digest > 0 ? 88 : 78, 0.95);
+      lx.beginPath(); lx.arc(r * 0.55, 0, Math.max(1, r * (e.digest > 0 ? 0.42 : 0.28)), 0, 6.2832); lx.fill();
+      lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    // sparks
+    for (const f of fx) {
+      if (f.k !== 'spark') continue;
+      const k = f.life / f.max;
+      lx.fillStyle = hsl(f.h, 100, 72, k);
+      lx.fillRect(f.x - 1, f.y - 1, 2, 2);
+    }
+  }
+
+  function stepFx() {
+    let j = 0;
+    for (let i = 0; i < fx.length; i++) {
+      const f = fx[i];
+      if (f.delay > 0) { f.delay--; fx[j++] = f; continue; }
+      if (f.k === 'spark') { f.x += f.vx; f.y += f.vy; f.vx *= 0.92; f.vy *= 0.92; }
+      if (--f.life > 0) fx[j++] = f;
+    }
+    fx.length = j;
+  }
+
+  // ---------- sparkline & HUD ----------
+  const spark = $('spark'), sx = spark.getContext('2d');
+  function sizeSpark() {
+    const r = spark.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    spark.width = Math.max(10, Math.round(r.width * d)); spark.height = Math.max(10, Math.round(r.height * d));
+    sx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  sizeSpark();
+  addEventListener('resize', () => setTimeout(sizeSpark, 150));
+
+  function drawSpark() {
+    const r = spark.getBoundingClientRect(), w = r.width, h = r.height;
+    sx.clearRect(0, 0, w, h);
+    const hist = world.hist;
+    if (hist.length < 2) return;
+    sx.strokeStyle = 'rgba(255,255,255,0.06)';
+    sx.lineWidth = 1;
+    sx.beginPath(); sx.moveTo(0, h - 0.5); sx.lineTo(w, h - 0.5); sx.stroke();
+    const n = hist.length, step = w / 359;
+    const x0 = w - (n - 1) * step;
+    for (const sp of [PLANT, DECOMP, GRAZER, PRED]) {
+      let mx = 4;
+      for (const s of hist) if (s[sp] > mx) mx = s[sp];
+      sx.strokeStyle = hsl(BASE_HUE[sp], 85, 62, sp === PLANT ? 0.55 : 0.95);
+      sx.lineWidth = sp === PLANT ? 1 : 1.4;
+      sx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const y = h - 3 - (hist[i][sp] / mx) * (h - 8);
+        if (i === 0) sx.moveTo(x0 + i * step, y); else sx.lineTo(x0 + i * step, y);
+      }
+      sx.stroke();
+    }
+  }
+
+  const legend = $('legend');
+  legend.innerHTML = [GRAZER, PRED, PLANT, DECOMP].map(sp => {
+    const col = hsl(BASE_HUE[sp], 85, 62, 1);
+    return `<div class="lg"><i style="color:${col};background:${col}"></i><span>${NAMES[sp]}</span><b id="cnt${sp}">0</b><em id="gen${sp}" title="最高世代">G0</em></div>`;
+  }).join('');
+  const cntEl = [0, 1, 2, 3].map(sp => $('cnt' + sp)), genEl = [0, 1, 2, 3].map(sp => $('gen' + sp));
+  const dayLabel = $('dayLabel'), sunFill = document.querySelector('#sunbar i'), totalLabel = $('totalLabel');
+  $('ver').textContent = VERSION;
+
+  function timeOfDay(ph) {
+    if (ph < 0.06) return '夜明け';
+    if (ph < 0.2) return '朝';
+    if (ph < 0.33) return '昼';
+    if (ph < 0.44) return '午後';
+    if (ph < 0.52) return '夕暮れ';
+    return '夜';
+  }
+
+  function updateHUD() {
+    const day = Math.floor(world.tick / C.dayLength) + 1;
+    dayLabel.textContent = `Day ${day} · ${timeOfDay(world.phase)}`;
+    sunFill.style.width = `${Math.round(world.daylight * 100)}%`;
+    let total = 0;
+    for (let sp = 0; sp < 4; sp++) {
+      const n = world.pop[sp].length;
+      total += n;
+      cntEl[sp].textContent = n;
+      genEl[sp].textContent = 'G' + world.stats.maxGen[sp];
+    }
+    totalLabel.textContent = `合計 ${total}`;
+  }
+
+  // ---------- input ----------
+  let ptr = null, lastTap = { t: 0, x: 0, y: 0 }, tapTimer = 0;
+  const hint = $('hint');
+  let hintHidden = false;
+  function hideHint() { if (!hintHidden) { hintHidden = true; hint.classList.add('fade'); } }
+  setTimeout(hideHint, 14000);
+
+  function pos(ev) { const r = life.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+
+  life.addEventListener('contextmenu', ev => ev.preventDefault());
+  life.addEventListener('pointerdown', ev => {
+    const p = pos(ev);
+    if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) { world.meteor(p.x, p.y); hideHint(); return; }
+    if (ev.button !== 0) return;
+    try { life.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+    ptr = { id: ev.pointerId, x0: p.x, y0: p.y, x: p.x, y: p.y, mode: 'pending', type: ev.pointerType, timer: 0 };
+    ptr.timer = setTimeout(() => {
+      if (ptr && ptr.mode === 'pending') { ptr.mode = 'light'; world.setSpot(ptr.x, ptr.y, true); hideHint(); }
+    }, 260);
+  });
+  life.addEventListener('pointermove', ev => {
+    if (!ptr || ev.pointerId !== ptr.id) return;
+    const p = pos(ev), dx = p.x - ptr.x, dy = p.y - ptr.y;
+    if (ptr.mode === 'pending' && Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 8) { ptr.mode = 'flow'; clearTimeout(ptr.timer); hideHint(); }
+    if (ptr.mode === 'flow') {
+      world.addFlow(p.x, p.y, dx, dy);
+      addFx({ k: 'streak', x: ptr.x, y: ptr.y, x2: p.x, y2: p.y, life: 40, max: 40 });
+    } else if (ptr.mode === 'light') world.setSpot(p.x, p.y, true);
+    ptr.x = p.x; ptr.y = p.y;
+  });
+  function endPointer(ev, cancelled) {
+    if (!ptr || ev.pointerId !== ptr.id) return;
+    clearTimeout(ptr.timer);
+    if (ptr.mode === 'light') world.setSpot(ptr.x, ptr.y, false);
+    else if (ptr.mode === 'pending' && !cancelled) {
+      const now = performance.now();
+      if (ptr.type !== 'mouse' && now - lastTap.t < 320 && Math.hypot(ptr.x - lastTap.x, ptr.y - lastTap.y) < 30) {
+        clearTimeout(tapTimer);
+        world.meteor(ptr.x, ptr.y); lastTap.t = 0; hideHint();
+      } else if (ptr.type !== 'mouse') {
+        // touch: wait briefly so a double-tap (meteor) doesn't also select
+        lastTap = { t: now, x: ptr.x, y: ptr.y };
+        const x = ptr.x, y = ptr.y;
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => select(world.pick(x, y)), 330);
+      } else select(world.pick(ptr.x, ptr.y));
+    }
+    ptr = null;
+  }
+  life.addEventListener('pointerup', ev => endPointer(ev, false));
+  life.addEventListener('pointercancel', ev => endPointer(ev, true));
+
+  // ---------- controls ----------
+  let paused = false, speed = 1;
+  const btnPause = $('btnPause'), btnSpeed = $('btnSpeed'), btnSound = $('btnSound'), help = $('help');
+  function setPaused(v) {
+    paused = v;
+    $('pausedTag').classList.toggle('hidden', !v);
+    $('pauseIcon').setAttribute('d', v ? 'M8 5l11 7-11 7z' : 'M8 5v14M16 5v14');
+    btnPause.classList.toggle('on', v);
+  }
+  function setSpeed(v) { speed = v; btnSpeed.textContent = v + '×'; btnSpeed.classList.toggle('on', v > 1); }
+  function toggleSound() {
+    const on = audio.toggle();
+    btnSound.classList.toggle('on', on);
+    $('soundWave').setAttribute('d', on ? 'M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11' : 'M17 9l4 6M21 9l-4 6');
+  }
+  function toggleZen() { document.body.classList.toggle('zen'); }
+  function toggleFull() {
+    const d = document;
+    if (!d.fullscreenElement) { const el = d.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+    else if (d.exitFullscreen) d.exitFullscreen();
+  }
+  function screenshot() {
+    const c = document.createElement('canvas');
+    c.width = env.width; c.height = env.height;
+    const g = c.getContext('2d');
+    g.drawImage(env, 0, 0); g.drawImage(life, 0, 0);
+    const day = Math.floor(world.tick / C.dayLength) + 1;
+    c.toBlob(b => {
+      if (!b) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `micro-ecosystem-day${day}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('スクリーンショットを保存しました');
+    });
+  }
+  function showHelp(v) { help.classList.toggle('hidden', !v); if (!v) store.set(SEEN_KEY, '1'); }
+
+  btnPause.onclick = () => setPaused(!paused);
+  btnSpeed.onclick = () => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1);
+  btnSound.onclick = toggleSound;
+  $('btnShot').onclick = screenshot;
+  $('btnFull').onclick = toggleFull;
+  $('btnZen').onclick = toggleZen;
+  $('btnHelp').onclick = () => showHelp(true);
+  $('btnStart').onclick = () => showHelp(false);
+  help.addEventListener('pointerdown', ev => { if (ev.target === help) showHelp(false); });
+  const btnReset = $('btnReset');
+  let resetArmed = 0;
+  btnReset.onclick = () => {
+    if (!resetArmed) {
+      btnReset.classList.add('armed'); btnReset.textContent = 'もう一度押すとリセット';
+      resetArmed = setTimeout(() => { resetArmed = 0; btnReset.classList.remove('armed'); btnReset.textContent = '生態系をリセット'; }, 3000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = 0;
+    btnReset.classList.remove('armed'); btnReset.textContent = '生態系をリセット';
+    world = new World(W, H).seed();
+    fx.length = 0; select(null);
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, life.width, life.height); lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    store.del(SAVE_KEY); save();
+    showHelp(false);
+    toast('新しい生態系が生まれました');
+  };
+
+  addEventListener('keydown', ev => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = ev.key;
+    if (k === ' ') { ev.preventDefault(); setPaused(!paused); }
+    else if (k === '1' || k === '2' || k === '3') setSpeed(k === '1' ? 1 : k === '2' ? 2 : 4);
+    else if (k === 'm' || k === 'M') toggleSound();
+    else if (k === 'h' || k === 'H') toggleZen();
+    else if (k === 'f' || k === 'F') toggleFull();
+    else if (k === '?') showHelp(help.classList.contains('hidden'));
+    else if (k === 'Escape') { if (!help.classList.contains('hidden')) showHelp(false); else select(null); }
+  });
+
+  // ---------- main loop ----------
+  let last = performance.now(), acc = 0, frame = 0, slow = 0;
+  const STEP = 1000 / 60;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(100, now - last);
+    last = now;
+    if (!paused) {
+      acc += dt * speed;
+      let n = 0;
+      const maxSteps = 6 * speed;
+      while (acc >= STEP && n < maxSteps) { world.step(); acc -= STEP; n++; }
+      if (n >= maxSteps) acc = 0;
+      drainEvents();
+      stepFx();
+    }
+    if (frame % 10 === 0) updateNutCanvas();
+    const t = now * 0.001;
+    drawEnv(t);
+    drawLife(t);
+    frame++;
+    if (frame % 15 === 0) updateHUD();
+    if (frame % 30 === 0) { drawSpark(); audio.day(world.daylight); }
+    if (sel && frame % 10 === 0) {
+      if (sel.dead) {
+        if (!selDeadAt) { selDeadAt = now; renderInspector(); }
+        else if (now - selDeadAt > 2600 && !selHeirTried) {
+          selHeirTried = true;
+          const heir = world.findHeir(sel);
+          if (heir) { select(heir); toast(`系統を受け継ぐ第 ${heir.gen} 世代の子孫に追跡を切り替えました`, heir.sp); }
+        } else if (now - selDeadAt > 6000) select(null);
+      } else renderInspector();
+    }
+    // adaptive quality: drop the most expensive glows if the device struggles
+    if (dt > 28) slow++; else slow = Math.max(0, slow - 1);
+    if (!lowQ && slow > 120) { lowQ = true; if (DPR > 1) { DPR = 1; sizeCanvases(); } }
+  }
+
+  updateNutCanvas();
+  updateHUD();
+  if (!store.get(SEEN_KEY)) showHelp(true);
+  if (restored) {
+    const day = Math.floor(world.tick / C.dayLength) + 1;
+    const away = savedAt ? Math.round((Date.now() - savedAt) / 60000) : 0;
+    setTimeout(() => toast(`おかえりなさい。Day ${day} の生態系を復元しました${away > 0 ? `（${away} 分ぶり）` : ''}`), 600);
+  }
+  requestAnimationFrame(loop);
+
+  // tiny debug hook for automated checks
+  window.__eco = { get world() { return world; }, get sel() { return sel; }, select, setSpeed, setPaused };
+})();
+</script>
+</body>
+</html>
