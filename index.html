@@ -58,7 +58,10 @@
   #controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   #stats { left: calc(14px + var(--sl)); bottom: calc(14px + var(--sb)); padding: 10px 12px 8px; width: 264px; }
-  #stats .head { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; margin-bottom: 4px; }
+  #stats .head { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; color: var(--dim); font: 11px/1.4 inherit; margin: 0 0 4px; padding: 0; background: none; border: 0; cursor: pointer; text-align: left; }
+  #stats .head:hover #statTitle { color: var(--text); }
+  #statTitle::after { content: ' ▸'; opacity: 0.6; }
+  #stats .head:focus-visible { outline: 1px solid rgba(140, 210, 255, 0.6); outline-offset: 2px; border-radius: 4px; }
   #spark { width: 240px; height: 64px; display: block; }
   #legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin-top: 6px; }
   .lg { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -92,6 +95,14 @@
   @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
   @keyframes tout { to { opacity: 0; transform: translateY(-6px); } }
 
+  #subtitle {
+    position: fixed; left: 50%; bottom: calc(26px + var(--sb)); transform: translateX(-50%);
+    max-width: min(620px, calc(100vw - 600px)); min-width: 200px; padding: 8px 16px; border-radius: 12px;
+    background: rgba(4, 10, 20, 0.62); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    font-size: 14px; line-height: 1.5; text-align: center; color: #eef7ff; text-shadow: 0 1px 8px #000;
+    opacity: 0; transition: opacity 0.6s ease; pointer-events: none; z-index: 4;
+  }
+  #subtitle.show { opacity: 1; }
   #hint {
     position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); color: var(--dim);
     font-size: 12px; letter-spacing: 0.04em; pointer-events: none; text-shadow: 0 0 12px #000; white-space: nowrap;
@@ -129,6 +140,8 @@
     #inspector { left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); width: auto; bottom: calc(10px + var(--sb)); }
     body.inspecting #stats { display: none; }
     #hint { bottom: auto; top: 112px; font-size: 11px; white-space: normal; width: calc(100vw - 40px); text-align: center; }
+    #subtitle { bottom: auto; top: calc(100px + var(--st)); max-width: calc(100vw - 24px); width: calc(100vw - 24px); font-size: 13px; }
+    body.doc #toasts { top: calc(160px + var(--st)); }
   }
 </style>
 </head>
@@ -146,6 +159,9 @@
     <svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14M16 5v14"/></svg>
   </button>
   <button id="btnSpeed" title="シミュレーション速度 (1/2/3)" aria-label="速度">1×</button>
+  <button id="btnDoc" title="ドキュメンタリー：見どころのある生き物を自動で追いかけて語る (A)" aria-label="自動観察">
+    <svg viewBox="0 0 24 24"><path d="M3 7h12v10H3z"/><path d="M15 10.5l6-3.5v10l-6-3.5"/></svg>
+  </button>
   <button id="btnSound" title="サウンド (M)" aria-label="サウンド">
     <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path id="soundWave" d="M17 9l4 6M21 9l-4 6"/></svg>
   </button>
@@ -162,13 +178,14 @@
 </div>
 
 <div id="stats" class="panel ui">
-  <div class="head"><span>個体数の推移</span><span id="totalLabel"></span></div>
+  <button class="head" id="statHead" title="クリックで「個体数 → 草食虫の進化 → 捕食者の進化」を切り替え"><span id="statTitle">個体数の推移</span><span id="totalLabel"></span></button>
   <canvas id="spark" width="240" height="64"></canvas>
   <div id="legend"></div>
 </div>
 
 <div id="inspector" class="panel ui hidden"></div>
 <div id="toasts" class="ui"></div>
+<div id="subtitle" class="ui" aria-live="polite"></div>
 <div id="hint" class="ui">長押しで光を ・ ドラッグで水流を ・ 右クリックで栄養メテオ ・ クリックで観察</div>
 <div id="pausedTag" class="hidden">一時停止中</div>
 
@@ -181,6 +198,7 @@
       <dt>ドラッグ</dt><dd><b>水流</b> — 水をかき回す。胞子や生き物、栄養を押し流す。</dd>
       <dt>右クリック</dt><dd><b>栄養メテオ</b> — 栄養の結晶を落とす。周りが元気になり、しばらく突然変異が起きやすくなる。（Shift+クリック／スマホはダブルタップでも可）</dd>
       <dt>クリック</dt><dd><b>観察</b> — 生き物をロックオンして遺伝子や一生を見守る。死んでしまったら子孫に引き継ぐ。</dd>
+      <dt>カメラボタン</dt><dd><b>ドキュメンタリー</b> — 見どころのある生き物を自動で選んで追いかけ、字幕で語る。眺めるだけのときに。</dd>
     </dl>
     <div class="species">
       <div><i style="color:var(--c0);background:var(--c0)"></i><span>胞子植物<small>光と栄養で育ち、胞子を飛ばす</small></span></div>
@@ -188,7 +206,7 @@
       <div><i style="color:var(--c2);background:var(--c2)"></i><span>捕食者<small>草食虫を追いかけて食べる</small></span></div>
       <div><i style="color:var(--c3);background:var(--c3)"></i><span>分解者<small>亡骸を栄養に変える</small></span></div>
     </div>
-    <div class="keys"><kbd>Space</kbd> 一時停止　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 速度　<kbd>M</kbd> 音　<kbd>H</kbd> UIを隠す　<kbd>F</kbd> 全画面　<kbd>Esc</kbd> 観察をやめる</div>
+    <div class="keys"><kbd>A</kbd> ドキュメンタリー　<kbd>Space</kbd> 一時停止　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 速度　<kbd>M</kbd> 音　<kbd>H</kbd> UIを隠す　<kbd>F</kbd> 全画面　<kbd>Esc</kbd> 観察をやめる</div>
     <div class="actions">
       <button id="btnReset" class="btn wide danger">生態系をリセット</button>
       <button id="btnStart" class="btn wide primary">観察をはじめる</button>
@@ -222,7 +240,9 @@ const SIM = (() => {
     life:     [0, [3600, 6600], [8000, 13000], [5000, 8500]],
     baseMet:  [0, 0.007, 0.022, 0.004],
     moveMet:  [0, 0.010, 0.02, 0.004],
-    senseMet: [0, 0.003, 0.006, 0.002],
+    senseMet: [0, 0.0065, 0.006, 0.002],
+    speedMet: [0, 0.0065, 0.008, 0.0005],  // fast muscles cost energy even at rest
+    sizeRefuge: 0.9,                  // big prey are harder for small hunters to hold
     speed:    [0, [0.7, 1.7], [1.2, 2.5], [0.3, 0.8]],
     speedRef: [0, 1.2, 1.85, 0.55],
     sense:    [0, [30, 90], [50, 150], [30, 90]],
@@ -237,22 +257,26 @@ const SIM = (() => {
     lungeDist: 45,
     plantFloor: 1.5,                  // grazers never eat a plant below this → plants regrow like grass
     grazeMin: 2.5,
-    osmo: 0.003,                      // decomposers absorb dissolved nutrients when idle
+    osmo: 0.004,                      // decomposers absorb dissolved nutrients when idle
     initDet: 120,
     chaseMax: 320,
     restTicks: 160,
     decompBite: 0.35,
-    decompEff: 0.5,
+    decompEff: 0.6,
     decompNut: 0.05,
     detNut: 0.02,
-    reproFrac: [0, 0.85, 0.8, 0.85],
+    reproFrac: [0, 0.6, 0.6, 0.6],
+    childE: [0, 15, 55, 12],          // energy handed to each newborn
+    reserve: 0.3,                     // fraction of capacity a parent keeps after giving birth
+    sprintDrain: 0.011,
+    sprintRegen: 0.004,
     reproCost: [0, 0.2, 0.25, 0.12],
     seedRain: 2,
     escapeK: 4,
     predCrowd: 0.006,                 // interference between hunters
     refugePlants: 4,                  // grazers among this many plants are hard to spot
     reproChance: 0.06,
-    mutation: 0.05,
+    mutation: 0.035,
   };
 
   const rand = Math.random;
@@ -306,6 +330,8 @@ const SIM = (() => {
       this.mutZones = [];
       this.stats = { births: [0, 0, 0, 0], deaths: [0, 0, 0, 0], maxGen: [0, 0, 0, 0], ms: [0, 0, 0, 0], immigrants: 0 };
       this.hist = [];
+      this.genHist = [];                // average genes of grazers & predators over time
+      this.genStart = null;
       this.lastImm = [-1e9, -1e9, -1e9, -1e9];
       this.lastBoom = [-1e9, -1e9, -1e9, -1e9];
       this.alive = [true, true, true, true];
@@ -388,6 +414,7 @@ const SIM = (() => {
         }
       }
       for (let i = 0; i < Math.round(C.initDet * k); i++) this.addDet(rr(10, w - 10), rr(10, h - 10), rr(3, 12));
+      this.sampleGenes();
       return this;
     }
 
@@ -395,11 +422,13 @@ const SIM = (() => {
       const sz = 0.4 + g.size;
       const e = {
         id: this.nextId++, sp, x, y, vx: rr(-0.4, 0.4), vy: rr(-0.4, 0.4), g, gen, lin: lin || 0,
-        r: lerp(C.radius[sp], g.size), ms: lerp(C.speed[sp], g.speed), sr: lerp(C.sense[sp], g.sense),
-        maxE: C.maxE[sp] * (0.6 + g.size * 0.8), life: lerp(C.life[sp], rand()),
-        bm: C.baseMet[sp] * Math.pow(sz, 1.5) + C.senseMet[sp] * g.sense, mm: C.moveMet[sp] * sz,
+        // trade-offs: big bodies store more and burn relatively less (sub-linear metabolism) but are slower;
+        // fast bodies are lean (less storage) and pay upkeep; keen senses cost energy every tick
+        r: lerp(C.radius[sp], g.size), ms: lerp(C.speed[sp], g.speed) * (1.15 - 0.3 * g.size), sr: lerp(C.sense[sp], g.sense),
+        maxE: C.maxE[sp] * (0.6 + g.size * 0.8) * (1.2 - 0.4 * g.speed), life: lerp(C.life[sp], rand()),
+        bm: C.baseMet[sp] * Math.pow(sz, 0.9) + C.senseMet[sp] * 2 * g.sense * g.sense + C.speedMet[sp] * 2 * g.speed * g.speed, mm: C.moveMet[sp] * sz,
         energy: 0, age: 0, phase: rand() * 6.2832, wander: rand() * 6.2832,
-        digest: 0, chase: 0, rest: 0, kids: 0, meals: 0, dead: null, born: this.tick, state: 'wander',
+        digest: 0, chase: 0, rest: 0, kids: 0, meals: 0, dead: null, born: this.tick, state: 'wander', stam: 1,
       };
       e.energy = energy === undefined ? e.maxE * 0.55 : energy;
       if (!e.lin) e.lin = e.id;
@@ -637,6 +666,7 @@ const SIM = (() => {
         P.length = j;
       }
       if (t % 30 === 0) this.sample();
+      if (t % 120 === 0) this.sampleGenes();
       if (t % 120 === 0) this.balance();
       if (this.events.length > 400) this.events.splice(0, this.events.length - 400);
     }
@@ -785,8 +815,11 @@ const SIM = (() => {
       }
       if (threat) {
         const l = Math.hypot(fx, fy) || 1;
-        ax += fx / l * 3.2; ay += fy / l * 3.2; mul = 1.25; e.state = 'flee';
-      }
+        ax += fx / l * 3.2; ay += fy / l * 3.2; e.state = 'flee';
+        // sprint stamina: a burst lasts ~1.5 s, then the grazer tires → long chases favour hunters
+        mul = 0.9 + 0.35 * e.stam;
+        e.stam = Math.max(0, e.stam - C.sprintDrain);
+      } else e.stam = Math.min(1, e.stam + C.sprintRegen);
       // forage
       const hunger = 1 - e.energy / e.maxE;
       const forage = hunger > 0.1 && !(threat && hunger < 0.6);
@@ -860,7 +893,8 @@ const SIM = (() => {
           if (d < e.r + tgt.r + 2) {
             // ratio-dependent success: when hunters outnumber prey, prey slip away more often
             const G = this.pop[GRAZER].length, R = this.pop[PRED].length;
-            if (rand() < clamp(G / (G + C.escapeK * R), 0.15, 0.95)) this.eat(e, tgt);
+            const sizeAdv = clamp(1 + (e.g.size - tgt.g.size) * C.sizeRefuge, 0.3, 1.2);
+            if (rand() < clamp(G / (G + C.escapeK * R), 0.15, 0.95) * sizeAdv) this.eat(e, tgt);
             else {
               e.rest = 90; tgt.vx = (tgt.x - e.x) / (d || 1) * tgt.ms * 1.6; tgt.vy = (tgt.y - e.y) / (d || 1) * tgt.ms * 1.6;
               this.events.push({ t: 'escape', x: tgt.x, y: tgt.y, id: tgt.id, by: e.id });
@@ -952,16 +986,19 @@ const SIM = (() => {
     }
 
     tryRepro(e) {
-      if (e.energy < C.reproFrac[e.sp] * e.maxE || e.age < C.maturity[e.sp]) return;
-      const sp = e.sp, P = this.pop[sp], cap = this.cap(sp);
+      // A newborn always costs the same absolute energy, whatever the parent's size:
+      // tiny or lean bodies cannot store enough to breed, big ones can breed sooner.
+      const sp = e.sp, need = C.childE[sp] * (1 + C.reproCost[sp]) + C.reserve * e.maxE;
+      if (e.energy < need || e.energy < C.reproFrac[sp] * e.maxE || e.age < C.maturity[sp]) return;
+      const P = this.pop[sp], cap = this.cap(sp);
       if (P.length >= cap) return;
       const f = P.length / cap;
       if (rand() > (1 - f * f) * C.reproChance) return;
       const m = this.mutAt(e.x, e.y);
       const g = this.mutate(e.g, m);
-      const half = e.energy * 0.5;
-      e.energy = half;
-      const c = this.spawn(sp, e.x + rr(-3, 3), e.y + rr(-3, 3), g, e.gen + 1, e.lin, half * (1 - C.reproCost[sp]));
+      e.energy -= C.childE[sp] * (1 + C.reproCost[sp]);
+      const c = this.spawn(sp, e.x + rr(-3, 3), e.y + rr(-3, 3), g, e.gen + 1, e.lin, C.childE[sp]);
+      if (c.energy > c.maxE * 0.9) c.energy = c.maxE * 0.9;
       c.vx = -e.vx; c.vy = -e.vy; c.parent = e.id;
       e.kids++;
       this.stats.births[sp]++;
@@ -1008,6 +1045,19 @@ const SIM = (() => {
     sample() {
       this.hist.push([this.pop[0].length, this.pop[1].length, this.pop[2].length, this.pop[3].length]);
       if (this.hist.length > 360) this.hist.shift();
+    }
+
+    geneRow() {
+      const a = this.averages(GRAZER), b = this.averages(PRED), r = v => Math.round(v * 1000) / 1000;
+      return [a.n ? r(a.size) : null, a.n ? r(a.speed) : null, a.n ? r(a.sense) : null,
+              b.n ? r(b.size) : null, b.n ? r(b.speed) : null, b.n ? r(b.sense) : null];
+    }
+
+    sampleGenes() {
+      const row = this.geneRow();
+      if (!this.genStart) this.genStart = row;
+      this.genHist.push(row);
+      if (this.genHist.length > 360) this.genHist.shift();
     }
 
     balance() {
@@ -1065,7 +1115,7 @@ const SIM = (() => {
       }
       return {
         v: 1, w: this.w, h: this.h, tick: this.tick, nextId: this.nextId,
-        stats: this.stats, hist: this.hist.slice(-120),
+        stats: this.stats, hist: this.hist.slice(-120), genHist: this.genHist, genStart: this.genStart,
         plants: this.pop[PLANT].filter(p => !p.dead).map(p => [p.id, r1(p.ax), r1(p.ay), r1(p.energy), p.age, Math.round(p.life), p.gen, p.lin, p.kids, ...ge(p.g)]),
         cr,
         det: this.det.map(d => [r1(d.x), r1(d.y), r1(d.a)]),
@@ -1079,6 +1129,8 @@ const SIM = (() => {
       W.tick = o.tick | 0; W.nextId = o.nextId | 0;
       if (o.stats) for (const key of Object.keys(W.stats)) if (o.stats[key] !== undefined) W.stats[key] = o.stats[key];
       W.hist = Array.isArray(o.hist) ? o.hist : [];
+      W.genHist = Array.isArray(o.genHist) ? o.genHist : [];
+      W.genStart = Array.isArray(o.genStart) ? o.genStart : null;
       const g = a => ({ size: +a[0], speed: +a[1], sense: +a[2], hue: +a[3] });
       for (const a of o.plants) {
         const p = W.spawnPlant(a[1], a[2], a[3], g(a.slice(9, 13)), a[6], a[7]);
@@ -1106,7 +1158,7 @@ const SIM = (() => {
 (() => {
   'use strict';
   const { World, C, NAMES, BASE_HUE, PLANT, GRAZER, PRED, DECOMP } = SIM;
-  const VERSION = 'v1.0';
+  const VERSION = 'v1.1';
   const SAVE_KEY = 'micro-ecosystem-save-v1';
   const SEEN_KEY = 'micro-ecosystem-seen-help';
   const $ = id => document.getElementById(id);
@@ -1275,11 +1327,12 @@ const SIM = (() => {
   const STATE_JA = { eat: '食事中', seek: '餌を探している', flee: '逃げている！', chase: '獲物を追跡中', digest: '消化中', rest: '息切れ休憩', wander: 'ただよっている', grow: '光合成中' };
   const CAUSE_JA = { eaten: '捕食されました', starved: '餓死しました', old: '寿命を全うしました' };
 
-  function select(e) {
+  function select(e, auto) {
     sel = e; selDeadAt = 0; selHeirTried = false;
     inspector.classList.toggle('hidden', !e);
     document.body.classList.toggle('inspecting', !!e);
     if (e) renderInspector();
+    if (!auto && typeof docManual === 'function') docManual(e);
   }
 
   function geneRow(label, v, avg, h) {
@@ -1320,6 +1373,104 @@ const SIM = (() => {
     $('inspClose').onclick = () => select(null);
   }
 
+  // ---------- documentary mode: auto-follow interesting creatures with narration ----------
+  const subtitleEl = $('subtitle'), btnDoc = $('btnDoc');
+  let docOn = false, docUntil = 0, subT = 0, lastNarr = 0, lastState = '';
+  const pickOne = a => a[(Math.random() * a.length) | 0];
+  function narrate(text, force) {
+    const now = performance.now();
+    if (!force && now - lastNarr < 2500) return;
+    lastNarr = now;
+    subtitleEl.textContent = text;
+    subtitleEl.classList.add('show');
+    clearTimeout(subT);
+    subT = setTimeout(() => subtitleEl.classList.remove('show'), 5600);
+  }
+  function describe(e) {
+    let t;
+    if (e.sp === PRED) t = `第${e.gen}世代の捕食者。` + (e.meals > 0 ? `これまでに${e.meals}匹を捕らえてきた。` : 'まだ獲物を捕らえたことのない若い狩人だ。');
+    else if (e.sp === GRAZER) t = `${e.kids > 0 ? `${e.kids}匹の子を持つ` : '若い'}草食虫（第${e.gen}世代）。` + (e.hidden ? '茂みの中に身を潜めている。' : pickOne(['群れと一緒に泳いでいる。', '植物を求めて泳ぎ回る。']));
+    else if (e.sp === DECOMP) t = `第${e.gen}世代の分解者。亡骸を探して、ゆっくりと漂う。`;
+    else t = '胞子植物。光を浴びて育ち、やがて胞子を飛ばす。';
+    if (e.sp !== PLANT) {
+      const avg = world.averages(e.sp);
+      if (avg.n > 2) {
+        if (e.g.speed > avg.speed + 0.12) t += 'ひときわ泳ぎが速い。';
+        else if (e.g.sense > avg.sense + 0.12) t += '仲間より遠くの気配を感じ取れる。';
+        else if (e.g.size > avg.size + 0.12) t += '仲間より大きな体を持つ。';
+      }
+    }
+    if (e.immigrant) t += '外の世界から流れ着いた個体だ。';
+    return t;
+  }
+  function interest(e) {
+    let s = Math.random() * 2;
+    if (e.sp === PRED) s += 3 + (e.state === 'chase' ? 6 : 0) + Math.min(5, e.meals * 0.6) - (e.state === 'dormant' ? 3 : 0);
+    else if (e.sp === GRAZER) s += (e.state === 'flee' ? 6 : 0) + Math.min(4, e.kids * 0.5) + (e.immigrant ? 2 : 0);
+    else s += 1;
+    return s + Math.min(3, (e.gen / Math.max(1, world.stats.maxGen[e.sp])) * 3);
+  }
+  function docPick() {
+    let best = null, bs = -Infinity;
+    for (const sp of [GRAZER, PRED, DECOMP]) {
+      for (const e of world.pop[sp]) {
+        if (e.dead || e === sel || e.x < 40 || e.x > W - 40 || e.y < 90 || e.y > H - 60) continue;
+        const sc = interest(e);
+        if (sc > bs) { bs = sc; best = e; }
+      }
+    }
+    if (best) { select(best, true); lastState = best.state; narrate(describe(best), true); }
+    docUntil = performance.now() + 22000 + Math.random() * 10000;
+  }
+  function setDoc(v) {
+    docOn = v;
+    btnDoc.classList.toggle('on', v);
+    document.body.classList.toggle('doc', v);
+    if (v) { hideHint(); docPick(); }
+    else subtitleEl.classList.remove('show');
+  }
+  function docManual(e) {
+    if (!docOn) return;
+    if (!e) { setDoc(false); return; }            // clicking empty water ends the documentary
+    lastState = e.state;
+    narrate(describe(e), true);
+    docUntil = performance.now() + 40000;         // the viewer chose this one: stay longer
+  }
+  const STATE_LINES = {
+    1: { flee: ['捕食者に気づいた。全力で逃げる！', '危険を察知して泳ぎだした。'], eat: ['植物にたどり着き、食事を始めた。'], sleep: ['夜が来た。動きをゆるめて眠りにつく。'] },
+    2: { chase: ['獲物を見つけた。追跡が始まる。', '草食虫に狙いを定めた。'], digest: ['しばらくは消化に専念する。'], rest: ['逃げられてしまった。息を整えている。'], dormant: ['獲物が見つからない。体力を温存して休眠に入った。'] },
+    3: { eat: ['亡骸を見つけ、分解を始めた。あたりの水が肥えていく。'] },
+  };
+  function ambientLine() {
+    const n = world.pop.map(a => a.length), g = world.stats.maxGen, opts = [];
+    if (world.daylight < 0.45) opts.push('夜の水の中で、生き物たちの光がいっそう際立つ。', '夜は草食虫が眠り、捕食者が静かに巡回する時間だ。');
+    else opts.push('光が差し込み、胞子植物がぐんぐん育っていく。', '昼の水の中は、餌を求める草食虫たちでにぎわっている。');
+    opts.push(`いま、草食虫は${n[GRAZER]}匹、捕食者は${n[PRED]}匹。`);
+    if (g[GRAZER] >= 5) opts.push(`草食虫の系譜は、第${g[GRAZER]}世代まで続いている。`);
+    if (world.det.length > 60) opts.push('漂う亡骸は、やがて分解者によって次の命の栄養になる。');
+    return pickOne(opts);
+  }
+  function docTick(now) {
+    if (!docOn) return;
+    if (now - lastNarr > 15000) narrate(ambientLine());
+    if (sel && !sel.dead && sel.state !== lastState) {
+      const lines = STATE_LINES[sel.sp] && STATE_LINES[sel.sp][sel.state];
+      if (lines) narrate(pickOne(lines));
+      lastState = sel.state;
+    }
+    if (!sel || (sel.dead && now - selDeadAt > 7000) || now > docUntil) docPick();
+  }
+  function docEvent(e) {
+    if (!docOn || !sel) return false;
+    if (e.t === 'eat' && e.by === sel.id) { narrate(`捕らえた！ これで${sel.meals}匹目。`, true); return true; }
+    if (e.t === 'eat' && e.id === sel.id) { narrate('捕食者に捕まってしまった…。', true); return true; }
+    if (e.t === 'escape' && e.id === sel.id) { narrate('間一髪、逃げ切った！', true); return true; }
+    if (e.t === 'escape' && e.by === sel.id) { narrate('あと一歩のところで逃げられた。', true); return true; }
+    if (e.t === 'birth' && e.parent === sel.id) { narrate(`分裂して子が生まれた。子は${sel.kids}匹になった。`, true); return true; }
+    if (e.t === 'death' && e.id === sel.id) { narrate(e.cause === 'old' ? '天寿を全うした。' : '力尽きてしまった…。', true); return true; }
+    return false;
+  }
+
   // ---------- toasts ----------
   const toastsEl = $('toasts');
   function toast(msg, sp) {
@@ -1339,13 +1490,14 @@ const SIM = (() => {
     const ev = world.events;
     for (let i = 0; i < ev.length; i++) {
       const e = ev[i];
+      const told = docEvent(e);
       switch (e.t) {
         case 'birth':
           ring(e.x, e.y, 2, e.sp === PRED ? 22 : 12, 32, e.hue, e.mut ? 0.9 : 0.5);
           if (e.sp === GRAZER) audio.note(audio.penta(1), e.x, 'sine', 0.05, 1.4);
           else if (e.sp === PRED) audio.note(audio.penta(-1), e.x, 'triangle', 0.07, 2.2);
           else audio.note(audio.penta(2), e.x, 'sine', 0.025, 1.0);
-          if (sel && !sel.dead && e.parent === sel.id) toast(`観察中の${NAMES[e.sp]}が分裂しました（子 ${sel.kids} 匹目）`, e.sp);
+          if (!told && sel && !sel.dead && e.parent === sel.id) toast(`観察中の${NAMES[e.sp]}が分裂しました（子 ${sel.kids} 匹目）`, e.sp);
           break;
         case 'eat':
           for (let k = 0; k < 9; k++) {
@@ -1357,7 +1509,7 @@ const SIM = (() => {
           break;
         case 'escape':
           ring(e.x, e.y, 2, 14, 18, BASE_HUE[GRAZER], 0.8, 1.5);
-          if (sel && !sel.dead && sel.id === e.id) toast('観察中の草食虫が捕食者から逃げ切りました！', GRAZER);
+          if (!told && sel && !sel.dead && sel.id === e.id) toast('観察中の草食虫が捕食者から逃げ切りました！', GRAZER);
           break;
         case 'death':
           if (e.cause !== 'eaten') ring(e.x, e.y, 6, 2, 40, 30, 0.35);
@@ -1460,8 +1612,9 @@ const SIM = (() => {
       ex.strokeStyle = hsl(h, 70, 40 + en * 22, 0.75);
       ex.lineWidth = 1;
       ex.beginPath();
-      for (let k = 0; k < 3; k++) {
-        const a = p.phase * 2 + k * 2.094 + sway;
+      const nf = 3 + Math.round(p.g.size * 2);
+      for (let k = 0; k < nf; k++) {
+        const a = p.phase * 2 + k * 6.2832 / nf + sway;
         ex.moveTo(p.x, p.y);
         ex.quadraticCurveTo(p.x + Math.cos(a + 0.7) * len * 0.6, p.y + Math.sin(a + 0.7) * len * 0.6, p.x + Math.cos(a) * len, p.y + Math.sin(a) * len);
       }
@@ -1542,9 +1695,10 @@ const SIM = (() => {
       lx.fillStyle = hsl(h, 95, 60, 0.85);
       lx.beginPath(); lx.arc(e.x, e.y, r, 0, 6.2832); lx.fill();
       lx.fillStyle = hsl(h, 100, 75, 0.9);
-      for (let k = 0; k < 3; k++) {
-        const a = e.phase * 0.3 + k * 2.094;
-        lx.fillRect(e.x + Math.cos(a) * r * 1.9 - 0.7, e.y + Math.sin(a) * r * 1.9 - 0.7, 1.4, 1.4);
+      const motes = 2 + Math.round(e.g.sense * 4), orb = r * (1.5 + e.g.sense);
+      for (let k = 0; k < motes; k++) {
+        const a = e.phase * 0.3 + k * 6.2832 / motes;
+        lx.fillRect(e.x + Math.cos(a) * orb - 0.7, e.y + Math.sin(a) * orb - 0.7, 1.4, 1.4);
       }
     }
 
@@ -1557,16 +1711,22 @@ const SIM = (() => {
       lx.globalAlpha = 1;
       const ang = Math.atan2(e.vy, e.vx), c = Math.cos(ang), s = Math.sin(ang);
       lx.setTransform(DPR * c, DPR * s, -DPR * s, DPR * c, DPR * e.x, DPR * e.y);
+      // morphology follows the genes: fast → slender dart, keen senses → long antennae
+      const nose = r * (1.1 + e.g.speed * 0.8), girth = r * (1.35 - e.g.speed * 0.5);
       lx.fillStyle = hsl(h, 90, 48 + en * 27, 0.9 * hid);
       lx.beginPath();
-      lx.moveTo(r * 1.5, 0);
-      lx.quadraticCurveTo(0, r * 1.15, -r * 1.3, 0);
-      lx.quadraticCurveTo(0, -r * 1.15, r * 1.5, 0);
+      lx.moveTo(nose, 0);
+      lx.quadraticCurveTo(0, girth, -r * 1.3, 0);
+      lx.quadraticCurveTo(0, -girth, nose, 0);
       lx.fill();
       const w = Math.sin(e.phase) * r * 0.9;
-      lx.strokeStyle = hsl(h, 90, 65, 0.55);
+      lx.strokeStyle = hsl(h, 90, 65, 0.55 * hid);
       lx.lineWidth = 0.9;
-      lx.beginPath(); lx.moveTo(-r * 1.1, 0); lx.quadraticCurveTo(-r * 2.1, w, -r * 3.1, -w * 0.5); lx.stroke();
+      lx.beginPath(); lx.moveTo(-r * 1.1, 0); lx.quadraticCurveTo(-r * 2.1, w, -r * 3.1, -w * 0.5);
+      const al = r * (0.4 + e.g.sense * 2.4), as = r * (0.35 + e.g.sense * 0.9), aw = Math.sin(e.phase * 0.7) * r * 0.15;
+      lx.moveTo(nose * 0.7, r * 0.25); lx.quadraticCurveTo(nose + al * 0.5, as * 0.5 + aw, nose + al, as + aw);
+      lx.moveTo(nose * 0.7, -r * 0.25); lx.quadraticCurveTo(nose + al * 0.5, -as * 0.5 - aw, nose + al, -as - aw);
+      lx.stroke();
       lx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
 
@@ -1582,17 +1742,19 @@ const SIM = (() => {
       lx.strokeStyle = hsl(h, 85, 62, 0.6);
       lx.lineWidth = 1.1;
       lx.beginPath();
-      for (let k = 0; k < 4; k++) {
-        const off = (k - 1.5) * r * 0.38, wv = Math.sin(e.phase + k * 1.3) * r * 0.75;
+      const nt = 3 + Math.round(e.g.sense * 3), tl = 2.5 + e.g.sense * 1.8;
+      for (let k = 0; k < nt; k++) {
+        const u = nt > 1 ? k / (nt - 1) - 0.5 : 0, off = u * r * 1.15, wv = Math.sin(e.phase + k * 1.3) * r * 0.75;
         lx.moveTo(-r * 0.7, off);
-        lx.quadraticCurveTo(-r * 2, off * 1.4 + wv, -r * (3 + (k & 1) * 0.8), off * 1.9 - wv * 0.6);
+        lx.quadraticCurveTo(-r * 2, off * 1.4 + wv, -r * (tl + (k & 1) * 0.8), off * 1.9 - wv * 0.6);
       }
       lx.stroke();
+      const pn = r * (1.05 + e.g.speed * 0.7), pg = r * (1.2 - e.g.speed * 0.4);
       lx.fillStyle = hsl(h, 85, 45 + en * 25, 0.92);
       lx.beginPath();
-      lx.moveTo(r * 1.35, 0);
-      lx.bezierCurveTo(r * 0.9, r * 1.0, -r * 0.9, r * 0.95, -r * 1.0, 0);
-      lx.bezierCurveTo(-r * 0.9, -r * 0.95, r * 0.9, -r * 1.0, r * 1.35, 0);
+      lx.moveTo(pn, 0);
+      lx.bezierCurveTo(pn * 0.66, pg, -r * 0.9, pg * 0.95, -r * 1.0, 0);
+      lx.bezierCurveTo(-r * 0.9, -pg * 0.95, pn * 0.66, -pg, pn, 0);
       lx.fill();
       lx.fillStyle = hsl(h, 100, e.digest > 0 ? 88 : 78, 0.95);
       lx.beginPath(); lx.arc(r * 0.55, 0, Math.max(1, r * (e.digest > 0 ? 0.42 : 0.28)), 0, 6.2832); lx.fill();
@@ -1629,36 +1791,80 @@ const SIM = (() => {
   sizeSpark();
   addEventListener('resize', () => setTimeout(sizeSpark, 150));
 
+  // Stats panel has three views: population, grazer genes, predator genes.
+  let statView = 0;
+  const GENE_NAMES = ['大きさ', '速さ', '知覚'];
+  const GENE_HUES = [32, 192, 285];
+  const VIEW_TITLES = ['個体数の推移', '草食虫の進化', '捕食者の進化'];
+
   function drawSpark() {
     const r = spark.getBoundingClientRect(), w = r.width, h = r.height;
     sx.clearRect(0, 0, w, h);
-    const hist = world.hist;
-    if (hist.length < 2) return;
     sx.strokeStyle = 'rgba(255,255,255,0.06)';
     sx.lineWidth = 1;
     sx.beginPath(); sx.moveTo(0, h - 0.5); sx.lineTo(w, h - 0.5); sx.stroke();
-    const n = hist.length, step = w / 359;
-    const x0 = w - (n - 1) * step;
-    for (const sp of [PLANT, DECOMP, GRAZER, PRED]) {
-      let mx = 4;
-      for (const s of hist) if (s[sp] > mx) mx = s[sp];
-      sx.strokeStyle = hsl(BASE_HUE[sp], 85, 62, sp === PLANT ? 0.55 : 0.95);
-      sx.lineWidth = sp === PLANT ? 1 : 1.4;
+    if (statView === 0) {
+      const hist = world.hist;
+      if (hist.length < 2) return;
+      const n = hist.length, step = w / 359, x0 = w - (n - 1) * step;
+      for (const sp of [PLANT, DECOMP, GRAZER, PRED]) {
+        let mx = 4;
+        for (const s of hist) if (s[sp] > mx) mx = s[sp];
+        sx.strokeStyle = hsl(BASE_HUE[sp], 85, 62, sp === PLANT ? 0.55 : 0.95);
+        sx.lineWidth = sp === PLANT ? 1 : 1.4;
+        sx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const y = h - 3 - (hist[i][sp] / mx) * (h - 8);
+          if (i === 0) sx.moveTo(x0 + i * step, y); else sx.lineTo(x0 + i * step, y);
+        }
+        sx.stroke();
+      }
+      return;
+    }
+    // gene view: fixed 0..1 scale so drift is shown honestly; dashed line = founders' average
+    const gh = world.genHist, off = statView === 1 ? 0 : 3;
+    sx.setLineDash([2, 3]);
+    sx.strokeStyle = 'rgba(255,255,255,0.12)';
+    sx.beginPath(); sx.moveTo(0, h / 2); sx.lineTo(w, h / 2); sx.stroke();
+    sx.setLineDash([]);
+    if (gh.length < 2) return;
+    const n = gh.length, step = w / 359, x0 = w - (n - 1) * step;
+    for (let k = 0; k < 3; k++) {
+      sx.strokeStyle = hsl(GENE_HUES[k], 85, 66, 0.95);
+      sx.lineWidth = 1.4;
       sx.beginPath();
+      let pen = false;
       for (let i = 0; i < n; i++) {
-        const y = h - 3 - (hist[i][sp] / mx) * (h - 8);
-        if (i === 0) sx.moveTo(x0 + i * step, y); else sx.lineTo(x0 + i * step, y);
+        const v = gh[i][off + k];
+        if (v === null || v === undefined) { pen = false; continue; }
+        const y = h - 3 - v * (h - 6);
+        if (!pen) { sx.moveTo(x0 + i * step, y); pen = true; } else sx.lineTo(x0 + i * step, y);
       }
       sx.stroke();
     }
   }
 
-  const legend = $('legend');
-  legend.innerHTML = [GRAZER, PRED, PLANT, DECOMP].map(sp => {
-    const col = hsl(BASE_HUE[sp], 85, 62, 1);
-    return `<div class="lg"><i style="color:${col};background:${col}"></i><span>${NAMES[sp]}</span><b id="cnt${sp}">0</b><em id="gen${sp}" title="最高世代">G0</em></div>`;
-  }).join('');
-  const cntEl = [0, 1, 2, 3].map(sp => $('cnt' + sp)), genEl = [0, 1, 2, 3].map(sp => $('gen' + sp));
+  const legend = $('legend'), statTitle = $('statTitle');
+  let cntEl = [], genEl = [];
+  function renderLegend() {
+    statTitle.textContent = VIEW_TITLES[statView];
+    if (statView === 0) {
+      legend.innerHTML = [GRAZER, PRED, PLANT, DECOMP].map(sp => {
+        const col = hsl(BASE_HUE[sp], 85, 62, 1);
+        return `<div class="lg"><i style="color:${col};background:${col}"></i><span>${NAMES[sp]}</span><b id="cnt${sp}">0</b><em id="gen${sp}" title="最高世代">G0</em></div>`;
+      }).join('');
+      cntEl = [0, 1, 2, 3].map(sp => $('cnt' + sp)); genEl = [0, 1, 2, 3].map(sp => $('gen' + sp));
+    } else {
+      legend.innerHTML = GENE_NAMES.map((name, k) => {
+        const col = hsl(GENE_HUES[k], 85, 66, 1);
+        return `<div class="lg"><i style="color:${col};background:${col}"></i><span>${name}</span><b id="gv${k}">–</b><em id="gd${k}" title="最初の個体群からの変化">±0</em></div>`;
+      }).join('') + `<div class="lg"><span style="color:var(--dim)">12分間・点線=0.5</span></div>`;
+      cntEl = []; genEl = [];
+    }
+    updateHUD();
+  }
+  $('statHead').onclick = () => { statView = (statView + 1) % 3; renderLegend(); drawSpark(); };
+
   const dayLabel = $('dayLabel'), sunFill = document.querySelector('#sunbar i'), totalLabel = $('totalLabel');
   $('ver').textContent = VERSION;
 
@@ -1676,13 +1882,24 @@ const SIM = (() => {
     dayLabel.textContent = `Day ${day} · ${timeOfDay(world.phase)}`;
     sunFill.style.width = `${Math.round(world.daylight * 100)}%`;
     let total = 0;
-    for (let sp = 0; sp < 4; sp++) {
-      const n = world.pop[sp].length;
-      total += n;
-      cntEl[sp].textContent = n;
-      genEl[sp].textContent = 'G' + world.stats.maxGen[sp];
+    for (let sp = 0; sp < 4; sp++) total += world.pop[sp].length;
+    if (statView === 0) {
+      for (let sp = 0; sp < 4; sp++) {
+        cntEl[sp].textContent = world.pop[sp].length;
+        genEl[sp].textContent = 'G' + world.stats.maxGen[sp];
+      }
+      totalLabel.textContent = `合計 ${total}`;
+    } else {
+      const sp = statView === 1 ? GRAZER : PRED, a = world.averages(sp), st = world.genStart, off = statView === 1 ? 0 : 3;
+      const vals = [a.size, a.speed, a.sense];
+      for (let k = 0; k < 3; k++) {
+        $('gv' + k).textContent = a.n ? vals[k].toFixed(2) : '–';
+        const base = st ? st[off + k] : null;
+        const d = a.n && base !== null && base !== undefined ? vals[k] - base : 0;
+        $('gd' + k).textContent = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2);
+      }
+      totalLabel.textContent = `${a.n}匹 · G${world.stats.maxGen[sp]}`;
     }
-    totalLabel.textContent = `合計 ${total}`;
   }
 
   // ---------- input ----------
@@ -1803,6 +2020,7 @@ const SIM = (() => {
   btnPause.onclick = () => setPaused(!paused);
   btnSpeed.onclick = () => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1);
   btnSound.onclick = toggleSound;
+  btnDoc.onclick = () => setDoc(!docOn);
   btnShot.onclick = screenshot;
   $('btnFull').onclick = toggleFull;
   $('btnZen').onclick = toggleZen;
@@ -1820,7 +2038,7 @@ const SIM = (() => {
     clearTimeout(resetArmed); resetArmed = 0;
     btnReset.classList.remove('armed'); btnReset.textContent = '生態系をリセット';
     world = new World(W, H).seed();
-    fx.length = 0; select(null);
+    fx.length = 0; setDoc(false); select(null, true);
     lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, life.width, life.height); lx.setTransform(DPR, 0, 0, DPR, 0, 0);
     store.del(SAVE_KEY); save();
     showHelp(false);
@@ -1833,6 +2051,7 @@ const SIM = (() => {
     if (k === ' ') { ev.preventDefault(); setPaused(!paused); }
     else if (k === '1' || k === '2' || k === '3') setSpeed(k === '1' ? 1 : k === '2' ? 2 : 4);
     else if (k === 'm' || k === 'M') toggleSound();
+    else if (k === 'a' || k === 'A') setDoc(!docOn);
     else if (k === 'h' || k === 'H') toggleZen();
     else if (k === 'f' || k === 'F') toggleFull();
     else if (k === '?') showHelp(help.classList.contains('hidden'));
@@ -1861,6 +2080,7 @@ const SIM = (() => {
     drawLife(t);
     frame++;
     if (frame % 15 === 0) updateHUD();
+    if (frame % 10 === 0) docTick(now);
     if (frame % 30 === 0) { drawSpark(); audio.day(world.daylight); }
     if (sel && frame % 10 === 0) {
       if (sel.dead) {
@@ -1868,8 +2088,12 @@ const SIM = (() => {
         else if (now - selDeadAt > 2600 && !selHeirTried) {
           selHeirTried = true;
           const heir = world.findHeir(sel);
-          if (heir) { select(heir); toast(`系統を受け継ぐ第 ${heir.gen} 世代の子孫に追跡を切り替えました`, heir.sp); }
-        } else if (now - selDeadAt > 6000) select(null);
+          if (heir) {
+            select(heir, true);
+            if (docOn) { lastState = heir.state; narrate(`その血筋は、第${heir.gen}世代の子孫に受け継がれている。`, true); }
+            else toast(`系統を受け継ぐ第 ${heir.gen} 世代の子孫に追跡を切り替えました`, heir.sp);
+          }
+        } else if (now - selDeadAt > 6000) select(null, true);
       } else renderInspector();
     }
     // adaptive quality: drop the most expensive glows if the device struggles
@@ -1878,7 +2102,7 @@ const SIM = (() => {
   }
 
   updateNutCanvas();
-  updateHUD();
+  renderLegend();
   if (!store.get(SEEN_KEY)) showHelp(true);
   if (restored) {
     const day = Math.floor(world.tick / C.dayLength) + 1;
@@ -1888,7 +2112,7 @@ const SIM = (() => {
   requestAnimationFrame(loop);
 
   // tiny debug hook for automated checks
-  window.__eco = { get world() { return world; }, get sel() { return sel; }, select, setSpeed, setPaused };
+  window.__eco = { get world() { return world; }, get sel() { return sel; }, select, setSpeed, setPaused, setDoc };
 })();
 </script>
 </body>
