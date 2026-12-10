@@ -227,9 +227,9 @@ const SIM = (() => {
   const C = {
     refArea: 1280 * 800,
     dayLength: 60 * 180,              // one day = 3 minutes
-    cap:    [520, 320, 40, 56],       // soft/hard caps at the reference area
+    cap:    [520, 320, 40, 40],       // soft/hard caps at the reference area
     init:   [180, 70, 6, 14],
-    minPop: [30, 8, 2, 3],            // below this, immigrants drift in
+    minPop: [30, 8, 2, 2],            // below this, immigrants drift in
     sporeCap: 200,
     detCap: 650,
     plantGrowth: 0.02,
@@ -238,7 +238,7 @@ const SIM = (() => {
     plantSporeCD: [180, 420],
     maxE:     [0, 40, 150, 34],
     life:     [0, [3600, 6600], [8000, 13000], [5000, 8500]],
-    baseMet:  [0, 0.007, 0.022, 0.004],
+    baseMet:  [0, 0.007, 0.022, 0.003],
     moveMet:  [0, 0.010, 0.02, 0.004],
     senseMet: [0, 0.0065, 0.006, 0.002],
     speedMet: [0, 0.0065, 0.008, 0.0005],  // fast muscles cost energy even at rest
@@ -247,7 +247,7 @@ const SIM = (() => {
     speedRef: [0, 1.2, 1.85, 0.55],
     sense:    [0, [30, 90], [50, 150], [30, 90]],
     radius:   [0, [2.2, 4.6], [4.6, 8.6], [2.2, 4.2]],
-    maturity: [0, 900, 1800, 700],
+    maturity: [0, 900, 1800, 1100],
     biteRate: 0.45,
     grazeEff: 0.8,
     predEff: 0.75,
@@ -257,11 +257,11 @@ const SIM = (() => {
     lungeDist: 45,
     plantFloor: 1.5,                  // grazers never eat a plant below this → plants regrow like grass
     grazeMin: 2.5,
-    osmo: 0.004,                      // decomposers absorb dissolved nutrients when idle
+    osmo: 0.007,                      // decomposers absorb dissolved nutrients when idle
     initDet: 120,
     chaseMax: 320,
     restTicks: 160,
-    decompBite: 0.35,
+    decompBite: 0.45,
     decompEff: 0.6,
     decompNut: 0.05,
     detNut: 0.02,
@@ -971,7 +971,7 @@ const SIM = (() => {
       }
       if (e.state !== 'eat') {
         const ni = this.nutIdx(e.x, e.y), nv = this.nut[ni];
-        if (nv > 0.2) { e.energy += C.osmo * Math.min(1, nv); this.nut[ni] = nv - C.osmo * 0.5; }
+        if (nv > 0.15) { const take = C.osmo * Math.min(1, nv / 0.8); e.energy += take; this.nut[ni] = nv - take * 0.5; }
       }
       e.wander += (rand() - 0.5) * 0.2;
       ax += Math.cos(e.wander) * 0.4; ay += Math.sin(e.wander) * 0.4;
@@ -1066,7 +1066,7 @@ const SIM = (() => {
         const n = this.pop[sp].length;
         if (n === 0 && this.alive[sp]) { this.alive[sp] = false; this.events.push({ t: 'extinct', sp }); }
         if (n > 0) this.alive[sp] = true;
-        if (n > this.cap(sp) * 0.85 && t - this.lastBoom[sp] > 7200) {
+        if (n > this.cap(sp) * 0.9 && t - this.lastBoom[sp] > 36000) {   // at most one boom notice per species per 10 min
           this.lastBoom[sp] = t;
           this.events.push({ t: 'boom', sp, n });
         }
